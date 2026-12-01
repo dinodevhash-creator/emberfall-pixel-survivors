@@ -37,7 +37,7 @@ class WaveDirector {
 
   double get _nightmareHpMult => nightmareMode ? 1.65 : 1.0;
   double get _nightmareIntervalMult => nightmareMode ? 0.78 : 1.0;
-  int get _nightmareCapBonus => nightmareMode ? 18 : 0;
+  int get _nightmareCapBonus => nightmareMode ? 12 : 0;
 
   WaveSpawnPlan planForTime(double elapsedSeconds) {
     final minute = elapsedSeconds / 60.0;
@@ -49,21 +49,21 @@ class WaveDirector {
     if (pct < 0.15) {
       return WaveSpawnPlan(
         spawnInterval: 1.05 * _nightmareIntervalMult,
-        maxActiveEnemies: 26 + _nightmareCapBonus,
+        maxActiveEnemies: 22 + _nightmareCapBonus,
         hpScale: baseHpScale,
         pool: const [EnemyKind.slime, EnemyKind.slime, EnemyKind.bat],
       );
     } else if (pct < 0.30) {
       return WaveSpawnPlan(
         spawnInterval: 0.85 * _nightmareIntervalMult,
-        maxActiveEnemies: 40 + _nightmareCapBonus,
+        maxActiveEnemies: 34 + _nightmareCapBonus,
         hpScale: baseHpScale,
         pool: const [EnemyKind.slime, EnemyKind.bat, EnemyKind.skeleton, EnemyKind.skeleton],
       );
     } else if (pct < 0.50) {
       return WaveSpawnPlan(
         spawnInterval: 0.72 * _nightmareIntervalMult,
-        maxActiveEnemies: 55 + _nightmareCapBonus,
+        maxActiveEnemies: 46 + _nightmareCapBonus,
         hpScale: baseHpScale,
         pool: const [
           EnemyKind.bat,
@@ -76,7 +76,7 @@ class WaveDirector {
     } else if (pct < 0.75) {
       return WaveSpawnPlan(
         spawnInterval: 0.62 * _nightmareIntervalMult,
-        maxActiveEnemies: 68 + _nightmareCapBonus,
+        maxActiveEnemies: 58 + _nightmareCapBonus,
         hpScale: baseHpScale,
         pool: const [
           EnemyKind.skeleton,
@@ -89,7 +89,7 @@ class WaveDirector {
     } else if (elapsedSeconds < targetDurationSeconds) {
       return WaveSpawnPlan(
         spawnInterval: 0.54 * _nightmareIntervalMult,
-        maxActiveEnemies: 80 + _nightmareCapBonus,
+        maxActiveEnemies: 70 + _nightmareCapBonus,
         hpScale: baseHpScale,
         pool: const [
           EnemyKind.goblin,
@@ -103,8 +103,8 @@ class WaveDirector {
       // Endless escalation beyond act duration
       final extraMinutes = max(0.0, (elapsedSeconds - targetDurationSeconds) / 60.0);
       return WaveSpawnPlan(
-        spawnInterval: max(0.28, (0.50 - extraMinutes * 0.04) * _nightmareIntervalMult),
-        maxActiveEnemies: min(125, 85 + _nightmareCapBonus + (extraMinutes * 8).round()),
+        spawnInterval: max(0.30, (0.50 - extraMinutes * 0.04) * _nightmareIntervalMult),
+        maxActiveEnemies: min(96, 74 + _nightmareCapBonus + (extraMinutes * 6).round()),
         hpScale: baseHpScale * (1.0 + extraMinutes * 0.35),
         pool: const [
           EnemyKind.goblin,

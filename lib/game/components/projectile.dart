@@ -5,6 +5,8 @@ import '../emberfall_game.dart';
 import 'enemy.dart';
 
 class ProjectileComponent extends PositionComponent with HasGameReference<EmberfallGame> {
+  static final Paint _pixelPaint = Paint()..filterQuality = FilterQuality.none;
+
   final Vector2 velocity;
   final double damage;
   final bool isPlayerProjectile;
@@ -15,7 +17,6 @@ class ProjectileComponent extends PositionComponent with HasGameReference<Emberf
   final bool explosive;
   final Set<EnemyComponent> _hitEnemies = {};
   late Sprite _sprite;
-  final Paint _pixelPaint = Paint()..filterQuality = FilterQuality.none;
 
   ProjectileComponent({
     required Vector2 position,
@@ -25,7 +26,7 @@ class ProjectileComponent extends PositionComponent with HasGameReference<Emberf
     required this.spriteAsset,
     this.hitRadius = 12,
     this.remainingPierce = 1,
-    this.lifetime = 2.2,
+    this.lifetime = 2.1,
     this.explosive = false,
   }) : super(
           position: position,
@@ -52,30 +53,33 @@ class ProjectileComponent extends PositionComponent with HasGameReference<Emberf
     }
 
     if (isPlayerProjectile) {
-      final enemies = List<EnemyComponent>.from(game.activeEnemies);
-      for (final enemy in enemies) {
-        if (!enemy.isMounted || enemy.isDead || _hitEnemies.contains(enemy)) {
-          continue;
-        }
+      // O(1) spatial-grid collision query — ZERO List.from allocations!
+      EnemyComponent? hitTarget;
+      game.spatialGrid.queryRadius(position, hitRadius + 46, (enemy) {
+        if (hitTarget != null || _hitEnemies.contains(enemy)) return;
         final combined = hitRadius + enemy.hitRadius;
         if (position.distanceToSquared(enemy.position) <= combined * combined) {
-          _hitEnemies.add(enemy);
-          if (explosive) {
-            game.damageEnemiesInRadius(position, 56, damage, knockback: 90);
-            game.spawnExplosion(position);
-          } else {
-            game.hitEnemy(
-              enemy,
-              damage,
-              knockbackDir: velocity.normalized(),
-              knockbackForce: 75,
-            );
-          }
-          remainingPierce -= 1;
-          if (remainingPierce <= 0) {
-            removeFromParent();
-            return;
-          }
+          hitTarget = enemy;
+        }
+      });
+
+      if (hitTarget != null) {
+        final enemy = hitTarget!;
+        _hitEnemies.add(enemy);
+        if (explosive) {
+          game.damageEnemiesInRadius(position, 56, damage, knockback: 90);
+          game.spawnExplosion(position);
+        } else {
+          game.hitEnemy(
+            enemy,
+            damage,
+            knockbackDir: velocity.normalized(),
+            knockbackForce: 75,
+          );
+        }
+        remainingPierce -= 1;
+        if (remainingPierce <= 0) {
+          removeFromParent();
         }
       }
     } else {
@@ -95,10 +99,21 @@ class ProjectileComponent extends PositionComponent with HasGameReference<Emberf
 }
 
 class OrbitalRingComponent extends PositionComponent with HasGameReference<EmberfallGame> {
+  static final Paint _pixelPaint = Paint()..filterQuality = FilterQuality.none;
+  static final Paint _ringNormalPaint = Paint()
+    ..color = const Color(0x22F67E24)
+    ..style = PaintingStyle.stroke
+    ..strokeWidth = 1.5;
+  static final Paint _ringEvoPaint = Paint()
+    ..color = const Color(0x33FFD444)
+    ..style = PaintingStyle.stroke
+    ..strokeWidth = 1.5;
+
   double _angle = 0;
   late Sprite _orbSprite;
   final Map<EnemyComponent, double> _hitCooldowns = {};
-  final Paint _pixelPaint = Paint()..filterQuality = FilterQuality.none;
+  final List<EnemyComponent> _expiredBuf = [];
+  final Vector2 _orbCenter = Vector2.zero();
 
   OrbitalRingComponent() : super(priority: 52);
 
@@ -118,43 +133,39 @@ class OrbitalRingComponent extends PositionComponent with HasGameReference<Ember
     _angle += rotSpeed * dt;
     position.setFrom(game.player.position);
 
-    // Decay per-enemy hit cooldowns
-    final expired = <EnemyComponent>[];
+    // Decay per-enemy hit cooldowns with reusable scratch buffer
+    _expiredBuf.clear();
     _hitCooldowns.forEach((enemy, t) {
       final next = t - dt;
       if (next <= 0 || !enemy.isMounted || enemy.isDead) {
-        expired.add(enemy);
+        _expiredBuf.add(enemy);
       } else {
         _hitCooldowns[enemy] = next;
       }
     });
-    for (final e in expired) {
-      _hitCooldowns.remove(e);
+    for (int i = 0; i < _expiredBuf.length; i++) {
+      _hitCooldowns.remove(_expiredBuf[i]);
     }
 
     final count = evolved ? 6 : (1 + lvl);
     final radius = evolved ? 82.0 : (58.0 + lvl * 4.0);
     final rawDamage = evolved ? 32.0 : (14.0 + lvl * 4.0);
 
-    final enemies = List<EnemyComponent>.from(game.activeEnemies);
     for (int i = 0; i < count; i++) {
       final a = _angle + (pi * 2 / count) * i;
-      final ox = position.x + cos(a) * radius;
-      final oy = position.y + sin(a) * radius;
+      _orbCenter.setValues(position.x + cos(a) * radius, position.y + sin(a) * radius);
 
-      for (final enemy in enemies) {
-        if (!enemy.isMounted || enemy.isDead || _hitCooldowns.containsKey(enemy)) {
-          continue;
-        }
-        final dx = enemy.position.x - ox;
-        final dy = enemy.position.y - oy;
+      game.spatialGrid.queryRadius(_orbCenter, 46, (enemy) {
+        if (_hitCooldowns.containsKey(enemy)) return;
+        final dx = enemy.position.x - _orbCenter.x;
+        final dy = enemy.position.y - _orbCenter.y;
         final r = 15.0 + enemy.hitRadius;
         if (dx * dx + dy * dy <= r * r) {
           _hitCooldowns[enemy] = evolved ? 0.25 : 0.42;
           final kb = (enemy.position - position).normalized();
           game.hitEnemy(enemy, rawDamage, knockbackDir: kb, knockbackForce: 95);
         }
-      }
+      });
     }
   }
 
@@ -168,24 +179,21 @@ class OrbitalRingComponent extends PositionComponent with HasGameReference<Ember
     final radius = evolved ? 82.0 : (58.0 + lvl * 4.0);
     final orbSize = evolved ? 26.0 : 21.0;
 
-    // Subtle orbit ring trace
     canvas.drawCircle(
       Offset.zero,
       radius,
-      Paint()
-        ..color = (evolved ? const Color(0x33FFD444) : const Color(0x22F67E24))
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 1.5,
+      evolved ? _ringEvoPaint : _ringNormalPaint,
     );
 
+    final sizeVec = Vector2.all(orbSize);
     for (int i = 0; i < count; i++) {
       final a = _angle + (pi * 2 / count) * i;
       final ox = cos(a) * radius;
       final oy = sin(a) * radius;
       _orbSprite.render(
         canvas,
-        position: Vector2(ox - orbSize / 2, oy - orbSize / 2),
-        size: Vector2.all(orbSize),
+        position: Vector2(ox - orbSize * 0.5, oy - orbSize * 0.5),
+        size: sizeVec,
         overridePaint: _pixelPaint,
       );
     }

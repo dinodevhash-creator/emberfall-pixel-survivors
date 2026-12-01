@@ -18,6 +18,7 @@ import 'data/story_data.dart';
 import 'data/weapons_data.dart';
 import 'systems/audio_manager.dart';
 import 'systems/save_manager.dart';
+import 'systems/spatial_grid.dart';
 import 'systems/upgrade_logic.dart';
 import 'systems/wave_director.dart';
 
@@ -70,6 +71,9 @@ class EmberfallGame extends FlameGame with KeyboardEvents {
   final Random _rng = Random();
   final List<EnemyComponent> activeEnemies = [];
   final List<PickupComponent> activePickups = [];
+  final EnemySpatialGrid spatialGrid = EnemySpatialGrid(cellSize: 72.0);
+  final List<EnemyComponent> _aoeScratch = [];
+  final List<EnemyComponent> _lightningScratch = [];
 
   final Vector2 _touchInput = Vector2.zero();
   final Set<LogicalKeyboardKey> _pressedKeys = {};
@@ -92,6 +96,7 @@ class EmberfallGame extends FlameGame with KeyboardEvents {
   final Set<String> _sessionDiscoveredEnemies = {};
 
   final Vector2 _camPos = Vector2.zero();
+  final Vector2 _shakeOffset = Vector2.zero();
   double _spawnTimer = 0.15;
   double _shakeTimer = 0;
   double _shakeIntensity = 0;
@@ -123,6 +128,7 @@ class EmberfallGame extends FlameGame with KeyboardEvents {
 
   WeaponId get orbitalWeaponId => WeaponId.orbitalRunes;
   double get _nightmareGoldMult => nightmareMode ? 2.0 : 1.0;
+  bool get lowGraphicsMode => saveManager.lowGraphicsMode;
 
   EmberfallGame({
     required this.saveManager,
@@ -282,6 +288,7 @@ class EmberfallGame extends FlameGame with KeyboardEvents {
   }
 
   void triggerShake(double intensity, double duration) {
+    if (lowGraphicsMode) return;
     _shakeIntensity = max(_shakeIntensity, intensity);
     _shakeTimer = max(_shakeTimer, duration);
   }
@@ -329,16 +336,18 @@ class EmberfallGame extends FlameGame with KeyboardEvents {
 
     // Smooth camera tracking + screen shake (must use setter in Flame 1.38+)
     _camPos.lerp(player.position, min(1.0, clampedDt * 10.0));
-    final shakeOffset = Vector2.zero();
+    _shakeOffset.setZero();
     if (_shakeTimer > 0) {
       _shakeTimer -= clampedDt;
-      shakeOffset.setValues(
-        (_rng.nextDouble() - 0.5) * 2 * _shakeIntensity,
-        (_rng.nextDouble() - 0.5) * 2 * _shakeIntensity,
-      );
+      if (!lowGraphicsMode) {
+        _shakeOffset.setValues(
+          (_rng.nextDouble() - 0.5) * 2 * _shakeIntensity,
+          (_rng.nextDouble() - 0.5) * 2 * _shakeIntensity,
+        );
+      }
       if (_shakeTimer <= 0) _shakeIntensity = 0;
     }
-    camera.viewfinder.position = _camPos + shakeOffset;
+    camera.viewfinder.position = _camPos + _shakeOffset;
 
     if (_bannerTimer > 0) {
       _bannerTimer -= clampedDt;
@@ -353,9 +362,10 @@ class EmberfallGame extends FlameGame with KeyboardEvents {
       }
     }
 
-    // Prune dead references cleanly
+    // Prune dead references cleanly and rebuild O(1) spatial hash grid once per frame
     activeEnemies.removeWhere((e) => !e.isMounted || e.isDead);
     activePickups.removeWhere((p) => !p.isMounted);
+    spatialGrid.rebuild(activeEnemies);
 
     // Wave spawning & boss milestones
     _updateSpawning(clampedDt);
@@ -363,9 +373,9 @@ class EmberfallGame extends FlameGame with KeyboardEvents {
     // Active auto-attacking weapons
     _updateWeapons(clampedDt);
 
-    // Throttled HUD sync
+    // Throttled HUD sync (~6.5 Hz to minimize Flutter overlay rebuilds on mobile)
     _hudSyncTimer += clampedDt;
-    if (_hudSyncTimer >= 0.08) {
+    if (_hudSyncTimer >= 0.15) {
       _hudSyncTimer = 0;
       _syncHud();
     }
@@ -374,6 +384,9 @@ class EmberfallGame extends FlameGame with KeyboardEvents {
   void _updateSpawning(double dt) {
     final milestone = waveDirector.pollMilestoneSpawn(elapsedSeconds);
     final plan = waveDirector.planForTime(elapsedSeconds);
+    final maxEnemies = lowGraphicsMode
+        ? (plan.maxActiveEnemies * 0.8).round()
+        : plan.maxActiveEnemies;
 
     if (milestone != null) {
       _spawnEnemy(milestone, plan.hpScale);
@@ -397,11 +410,11 @@ class EmberfallGame extends FlameGame with KeyboardEvents {
     }
 
     _spawnTimer -= dt;
-    if (_spawnTimer <= 0 && activeEnemies.length < plan.maxActiveEnemies) {
+    if (_spawnTimer <= 0 && activeEnemies.length < maxEnemies) {
       _spawnTimer = plan.spawnInterval;
       final batch = elapsedSeconds > 120 ? 2 : 1;
       for (int i = 0; i < batch; i++) {
-        if (activeEnemies.length >= plan.maxActiveEnemies) break;
+        if (activeEnemies.length >= maxEnemies) break;
         final kind = waveDirector.pickEnemy(elapsedSeconds, _rng);
         _spawnEnemy(kind, plan.hpScale);
       }
@@ -430,17 +443,7 @@ class EmberfallGame extends FlameGame with KeyboardEvents {
   }
 
   EnemyComponent? _nearestEnemy({double maxRange = 460}) {
-    EnemyComponent? best;
-    double bestDistSq = maxRange * maxRange;
-    for (final e in activeEnemies) {
-      if (e.isDead || !e.isMounted) continue;
-      final dSq = player.position.distanceToSquared(e.position);
-      if (dSq < bestDistSq) {
-        bestDistSq = dSq;
-        best = e;
-      }
-    }
-    return best;
+    return spatialGrid.findNearest(player.position, maxRange);
   }
 
   void _updateWeapons(double dt) {
@@ -507,7 +510,7 @@ class EmberfallGame extends FlameGame with KeyboardEvents {
         ),
       );
     }
-    AudioManager.instance.playSfx('shoot', volume: 0.28, throttleMs: 110);
+    AudioManager.instance.playSfx('shoot', volume: 0.28, throttleMs: 130);
   }
 
   void _fireShadowKunai(int lvl, bool evolved) {
@@ -534,21 +537,27 @@ class EmberfallGame extends FlameGame with KeyboardEvents {
         ),
       );
     }
-    AudioManager.instance.playSfx('shoot', volume: 0.25, throttleMs: 110);
+    AudioManager.instance.playSfx('shoot', volume: 0.25, throttleMs: 130);
   }
 
   void _fireArcLightning(int lvl, bool evolved) {
-    final inRange = activeEnemies
-        .where((e) => !e.isDead && e.position.distanceToSquared(player.position) <= 340 * 340)
-        .toList();
-    if (inRange.isEmpty) return;
+    _lightningScratch.clear();
+    const rangeSq = 340.0 * 340.0;
+    spatialGrid.queryRadius(player.position, 340.0, (e) {
+      if (e.position.distanceToSquared(player.position) <= rangeSq) {
+        _lightningScratch.add(e);
+      }
+    });
+    if (_lightningScratch.isEmpty) return;
 
-    inRange.shuffle(_rng);
+    _lightningScratch.shuffle(_rng);
     final strikes = evolved ? 6 : (1 + lvl);
     final rawDamage = evolved ? 68.0 : (32.0 + (lvl - 1) * 9.0);
+    final count = min(strikes, _lightningScratch.length);
 
-    for (int i = 0; i < min(strikes, inRange.length); i++) {
-      final enemy = inRange[i];
+    for (int i = 0; i < count; i++) {
+      final enemy = _lightningScratch[i];
+      if (enemy.isDead || !enemy.isMounted) continue;
       world.add(LightningBoltEffect(targetPosition: enemy.position.clone(), evolved: evolved));
       hitEnemy(enemy, rawDamage, knockbackForce: 20);
       enemy.applyStun(evolved ? 0.75 : 0.35);
@@ -556,26 +565,33 @@ class EmberfallGame extends FlameGame with KeyboardEvents {
         damageEnemiesInRadius(enemy.position, 55, rawDamage * 0.55, knockback: 35);
       }
     }
-    AudioManager.instance.playSfx('lightning', volume: 0.36, throttleMs: 160);
+    _lightningScratch.clear();
+    AudioManager.instance.playSfx('lightning', volume: 0.36, throttleMs: 180);
   }
 
   void _fireFrostNova(int lvl, bool evolved) {
     final radius = evolved ? 175.0 : (92.0 + (lvl - 1) * 16.0);
+    final rSq = radius * radius;
     final rawDamage = evolved ? 52.0 : (22.0 + (lvl - 1) * 7.0);
     final chillDur = evolved ? 3.5 : (1.6 + lvl * 0.25);
 
     world.add(FrostNovaEffect(position: player.position.clone(), maxRadius: radius, evolved: evolved));
-    final enemies = List<EnemyComponent>.from(activeEnemies);
-    for (final e in enemies) {
-      if (e.isDead || !e.isMounted) continue;
-      if (e.position.distanceToSquared(player.position) <= radius * radius) {
-        final kb = _safeDirection(player.position, e.position, Vector2(1, 0));
-        hitEnemy(e, rawDamage, knockbackDir: kb, knockbackForce: evolved ? 130 : 85);
-        e.applyChill(chillDur);
-        if (evolved) e.applyStun(0.65);
+    _aoeScratch.clear();
+    spatialGrid.queryRadius(player.position, radius, (e) {
+      if (e.position.distanceToSquared(player.position) <= rSq) {
+        _aoeScratch.add(e);
       }
+    });
+    for (int i = 0; i < _aoeScratch.length; i++) {
+      final e = _aoeScratch[i];
+      if (e.isDead || !e.isMounted) continue;
+      final kb = _safeDirection(player.position, e.position, Vector2(1, 0));
+      hitEnemy(e, rawDamage, knockbackDir: kb, knockbackForce: evolved ? 130 : 85);
+      e.applyChill(chillDur);
+      if (evolved) e.applyStun(0.65);
     }
-    AudioManager.instance.playSfx('frost', volume: 0.38, throttleMs: 220);
+    _aoeScratch.clear();
+    AudioManager.instance.playSfx('frost', volume: 0.38, throttleMs: 240);
   }
 
   void _fireHolyGround(int lvl, bool evolved) {
@@ -656,19 +672,24 @@ class EmberfallGame extends FlameGame with KeyboardEvents {
     );
 
     if (rolled.isCrit) {
-      AudioManager.instance.playSfx('crit', volume: 0.34, throttleMs: 80);
+      AudioManager.instance.playSfx('crit', volume: 0.34, throttleMs: 110);
     } else {
-      AudioManager.instance.playSfx('hit', volume: 0.22, throttleMs: 65);
+      AudioManager.instance.playSfx('hit', volume: 0.22, throttleMs: 95);
     }
 
-    world.add(
-      FloatingTextComponent(
-        position: enemy.position + Vector2((_rng.nextDouble() - 0.5) * 14, -14),
-        text: '${rolled.damage.round()}${rolled.isCrit ? "!" : ""}',
-        color: rolled.isCrit ? const Color(0xFFFFD444) : Colors.white,
-        fontSize: rolled.isCrit ? 16 : 12,
-      ),
-    );
+    final maxTexts = lowGraphicsMode ? 6 : 14;
+    final showText = (!lowGraphicsMode || rolled.isCrit) &&
+        FloatingTextComponent.activeCount < maxTexts;
+    if (showText) {
+      world.add(
+        FloatingTextComponent(
+          position: enemy.position + Vector2((_rng.nextDouble() - 0.5) * 14, -14),
+          text: '${rolled.damage.round()}${rolled.isCrit ? "!" : ""}',
+          color: rolled.isCrit ? const Color(0xFFFFD444) : Colors.white,
+          fontSize: rolled.isCrit ? 16 : 12,
+        ),
+      );
+    }
   }
 
   void damageEnemiesInRadius(
@@ -678,23 +699,29 @@ class EmberfallGame extends FlameGame with KeyboardEvents {
     double knockback = 60,
   }) {
     final rSq = radius * radius;
-    final enemies = List<EnemyComponent>.from(activeEnemies);
-    for (final e in enemies) {
-      if (e.isDead || !e.isMounted) continue;
+    _aoeScratch.clear();
+    spatialGrid.queryRadius(center, radius, (e) {
       if (e.position.distanceToSquared(center) <= rSq) {
-        final norm = _safeDirection(center, e.position, Vector2(1, 0));
-        hitEnemy(e, rawDamage, knockbackDir: norm, knockbackForce: knockback);
+        _aoeScratch.add(e);
       }
+    });
+    for (int i = 0; i < _aoeScratch.length; i++) {
+      final e = _aoeScratch[i];
+      if (e.isDead || !e.isMounted) continue;
+      final norm = _safeDirection(center, e.position, Vector2(1, 0));
+      hitEnemy(e, rawDamage, knockbackDir: norm, knockbackForce: knockback);
     }
+    _aoeScratch.clear();
   }
 
   void spawnExplosion(Vector2 position) {
+    if (lowGraphicsMode || PixelParticleBurst.activeCount >= 10) return;
     world.add(
       PixelParticleBurst(
         position: position.clone(),
         primaryColor: const Color(0xFFF67E24),
         secondaryColor: const Color(0xFFFFD444),
-        count: 10,
+        count: 8,
         speed: 140,
       ),
     );
@@ -707,17 +734,20 @@ class EmberfallGame extends FlameGame with KeyboardEvents {
     if (!saveManager.discoveredEnemies.contains(kindName)) {
       saveManager.recordDiscoveredEnemies([kindName]);
     }
-    world.add(
-      PixelParticleBurst(
-        position: enemy.position.clone(),
-        primaryColor: enemy.def.isBoss
-            ? const Color(0xFFFF3855)
-            : const Color(0xFFF67E24),
-        secondaryColor: const Color(0xFFFFD444),
-        count: enemy.def.isBoss ? 26 : (enemy.def.isMiniBoss ? 16 : 7),
-        speed: enemy.def.isBoss ? 200 : 105,
-      ),
-    );
+    if ((!lowGraphicsMode || enemy.def.isBoss || enemy.def.isMiniBoss) &&
+        PixelParticleBurst.activeCount < 10) {
+      world.add(
+        PixelParticleBurst(
+          position: enemy.position.clone(),
+          primaryColor: enemy.def.isBoss
+              ? const Color(0xFFFF3855)
+              : const Color(0xFFF67E24),
+          secondaryColor: const Color(0xFFFFD444),
+          count: enemy.def.isBoss ? 10 : (enemy.def.isMiniBoss ? 8 : 5),
+          speed: enemy.def.isBoss ? 185 : 105,
+        ),
+      );
+    }
 
     if (enemy.def.isMiniBoss) {
       _spawnPickup(enemy.position.clone(), PickupKind.chest, value: 1);
@@ -759,7 +789,8 @@ class EmberfallGame extends FlameGame with KeyboardEvents {
   }
 
   void _spawnPickup(Vector2 pos, PickupKind kind, {required int value}) {
-    if (activePickups.length > 160 && kind != PickupKind.chest && kind != PickupKind.gold) {
+    final maxPickups = lowGraphicsMode ? 75 : 110;
+    if (activePickups.length > maxPickups && kind != PickupKind.chest && kind != PickupKind.gold) {
       // Merge excess XP into player directly so frame rate never degrades
       if (kind == PickupKind.xpSmall || kind == PickupKind.xpMedium || kind == PickupKind.xpLarge) {
         grantXp(value.toDouble());
@@ -776,7 +807,7 @@ class EmberfallGame extends FlameGame with KeyboardEvents {
       case PickupKind.xpSmall:
       case PickupKind.xpMedium:
       case PickupKind.xpLarge:
-        AudioManager.instance.playSfx('xp', volume: 0.25, throttleMs: 65);
+        AudioManager.instance.playSfx('xp', volume: 0.25, throttleMs: 100);
         grantXp(pickup.value * saveManager.bonusXpMult);
       case PickupKind.gold:
         final amount = (pickup.value *
@@ -785,26 +816,30 @@ class EmberfallGame extends FlameGame with KeyboardEvents {
                 _nightmareGoldMult)
             .round();
         runGold += max(1, amount);
-        AudioManager.instance.playSfx('coin', volume: 0.30, throttleMs: 75);
-        world.add(
-          FloatingTextComponent(
-            position: player.position + Vector2(0, -24),
-            text: '+${max(1, amount)}g',
-            color: const Color(0xFFFFD444),
-            fontSize: 12,
-          ),
-        );
+        AudioManager.instance.playSfx('coin', volume: 0.30, throttleMs: 110);
+        if (!lowGraphicsMode && FloatingTextComponent.activeCount < 14) {
+          world.add(
+            FloatingTextComponent(
+              position: player.position + Vector2(0, -24),
+              text: '+${max(1, amount)}g',
+              color: const Color(0xFFFFD444),
+              fontSize: 12,
+            ),
+          );
+        }
       case PickupKind.heart:
         hp = min(build.maxHp, hp + pickup.value);
         AudioManager.instance.playSfx('xp', volume: 0.35);
-        world.add(
-          FloatingTextComponent(
-            position: player.position + Vector2(0, -24),
-            text: '+${pickup.value} HP',
-            color: const Color(0xFF44C454),
-            fontSize: 13,
-          ),
-        );
+        if (FloatingTextComponent.activeCount < 16) {
+          world.add(
+            FloatingTextComponent(
+              position: player.position + Vector2(0, -24),
+              text: '+${pickup.value} HP',
+              color: const Color(0xFF44C454),
+              fontSize: 13,
+            ),
+          );
+        }
       case PickupKind.magnet:
         AudioManager.instance.playSfx('level_up', volume: 0.35);
         showBanner('ARCANE MAGNET ACTIVATED!', duration: 1.8);

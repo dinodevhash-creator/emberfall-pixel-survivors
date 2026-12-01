@@ -112,19 +112,25 @@ class _StoryCutsceneScreenState extends State<StoryCutsceneScreen> {
                 left: 0,
                 right: 0,
                 height: 360,
-                child: ShaderMask(
-                  shaderCallback: (bounds) => const LinearGradient(
-                    begin: Alignment.topCenter,
-                    end: Alignment.bottomCenter,
-                    colors: [Colors.white, Colors.transparent],
-                    stops: [0.38, 1.0],
-                  ).createShader(bounds),
-                  blendMode: BlendMode.dstIn,
-                  child: Image.asset(
-                    'assets/images/menu_backdrop.png',
-                    fit: BoxFit.cover,
-                    filterQuality: FilterQuality.none,
-                  ),
+                child: Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    Image.asset(
+                      'assets/images/menu_backdrop.png',
+                      fit: BoxFit.cover,
+                      filterQuality: FilterQuality.none,
+                    ),
+                    const DecoratedBox(
+                      decoration: BoxDecoration(
+                        gradient: LinearGradient(
+                          begin: Alignment.topCenter,
+                          end: Alignment.bottomCenter,
+                          colors: [Colors.transparent, PixelColors.bgDeep],
+                          stops: [0.36, 1.0],
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
               ),
             SafeArea(

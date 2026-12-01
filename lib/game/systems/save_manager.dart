@@ -97,6 +97,7 @@ class SaveManager extends ChangeNotifier {
 
   bool bgmEnabled = true;
   bool sfxEnabled = true;
+  bool lowGraphicsMode = false;
 
   // Story, Chronicle, Nightmare & Achievements state
   String storyLanguage = 'id'; // 'id' or 'en'
@@ -133,6 +134,7 @@ class SaveManager extends ChangeNotifier {
     }
     bgmEnabled = p.getBool('bgmEnabled') ?? true;
     sfxEnabled = p.getBool('sfxEnabled') ?? true;
+    lowGraphicsMode = p.getBool('lowGraphicsMode') ?? false;
 
     storyLanguage = p.getString('storyLanguage') ?? 'id';
     prologueSeen = p.getBool('prologueSeen') ?? false;
@@ -164,6 +166,7 @@ class SaveManager extends ChangeNotifier {
     }
     await p.setBool('bgmEnabled', bgmEnabled);
     await p.setBool('sfxEnabled', sfxEnabled);
+    await p.setBool('lowGraphicsMode', lowGraphicsMode);
 
     await p.setString('storyLanguage', storyLanguage);
     await p.setBool('prologueSeen', prologueSeen);
@@ -178,6 +181,12 @@ class SaveManager extends ChangeNotifier {
     await p.setInt('totalKills', totalKills);
     await p.setInt('highestLevel', highestLevel);
     await p.setInt('victories', victories);
+  }
+
+  Future<void> setLowGraphicsMode(bool value) async {
+    lowGraphicsMode = value;
+    notifyListeners();
+    await _persist();
   }
 
   int rankOf(MetaUpgradeId id) => metaRanks[id] ?? 0;

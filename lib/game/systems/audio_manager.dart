@@ -22,7 +22,7 @@ class AudioManager {
     _configured = true;
     try {
       final bgm = AudioPlayer();
-      final pool = List.generate(6, (_) => AudioPlayer());
+      final pool = List.generate(3, (_) => AudioPlayer());
       _bgmPlayer = bgm;
       _sfxPool = pool;
 

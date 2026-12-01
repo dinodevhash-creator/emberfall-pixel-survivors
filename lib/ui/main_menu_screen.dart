@@ -101,25 +101,31 @@ class _MainMenuScreenState extends State<MainMenuScreen> {
           backgroundColor: PixelColors.bgDeep,
           body: Stack(
             children: [
-              // Atmospheric pixel art backdrop at top
+              // Atmospheric pixel art backdrop with zero-saveLayer gradient fade
               Positioned(
                 top: 0,
                 left: 0,
                 right: 0,
                 height: 300,
-                child: ShaderMask(
-                  shaderCallback: (bounds) => const LinearGradient(
-                    begin: Alignment.topCenter,
-                    end: Alignment.bottomCenter,
-                    colors: [Colors.white, Colors.transparent],
-                    stops: [0.40, 1.0],
-                  ).createShader(bounds),
-                  blendMode: BlendMode.dstIn,
-                  child: Image.asset(
-                    'assets/images/menu_backdrop.png',
-                    fit: BoxFit.cover,
-                    filterQuality: FilterQuality.none,
-                  ),
+                child: Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    Image.asset(
+                      'assets/images/menu_backdrop.png',
+                      fit: BoxFit.cover,
+                      filterQuality: FilterQuality.none,
+                    ),
+                    const DecoratedBox(
+                      decoration: BoxDecoration(
+                        gradient: LinearGradient(
+                          begin: Alignment.topCenter,
+                          end: Alignment.bottomCenter,
+                          colors: [Colors.transparent, PixelColors.bgDeep],
+                          stops: [0.38, 1.0],
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
               ),
 
@@ -396,7 +402,7 @@ class _MainMenuScreenState extends State<MainMenuScreen> {
 
                       const SizedBox(height: 10),
                       Text(
-                        'v1.2.0 • 5 ACTS • NIGHTMARE • MOVIE ENDING',
+                        'v1.3.0 • 60FPS OPTIMIZED • 5 ACTS',
                         style: pixelText(
                           size: 9,
                           color: PixelColors.textMuted,

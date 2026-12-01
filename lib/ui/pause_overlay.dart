@@ -76,6 +76,20 @@ class _PauseOverlayState extends State<PauseOverlay> {
                         ),
                       ],
                     ),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Text('LITE 60FPS MODE', style: pixelText(size: 12, color: PixelColors.cyan)),
+                        Switch(
+                          value: save.lowGraphicsMode,
+                          activeThumbColor: PixelColors.cyan,
+                          onChanged: (v) async {
+                            await save.setLowGraphicsMode(v);
+                            if (mounted) setState(() {});
+                          },
+                        ),
+                      ],
+                    ),
                     const SizedBox(height: 16),
                     PixelButton(
                       label: 'RESUME BATTLE',

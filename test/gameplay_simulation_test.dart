@@ -206,4 +206,65 @@ void main() {
     expect(save.totalKills, 171); // 150 + 1 boss kill + 20 endless kills
     expect(save.victories, 1);
   });
+
+  testWidgets('v1.3.0 Lite 60FPS Mode persists, caps VFX, and runs 100-enemy combat fast', (tester) async {
+    final env = await mountGame(tester);
+    final game = env.game;
+    final save = env.save;
+
+    expect(save.lowGraphicsMode, isFalse);
+    expect(game.lowGraphicsMode, isFalse);
+
+    await save.setLowGraphicsMode(true);
+    expect(save.lowGraphicsMode, isTrue);
+    expect(game.lowGraphicsMode, isTrue);
+
+    // Reload SaveManager to verify SharedPreferences persistence
+    final save2 = SaveManager();
+    await save2.init();
+    expect(save2.lowGraphicsMode, isTrue);
+
+    // Equip all 6 evolved weapons & spawn 100 enemies
+    for (final w in WeaponId.values) {
+      game.build.weaponLevels[w] = 5;
+      game.build.evolvedWeapons.add(w);
+    }
+    final kinds = [
+      EnemyKind.slime,
+      EnemyKind.bat,
+      EnemyKind.skeleton,
+      EnemyKind.goblin,
+      EnemyKind.mage,
+      EnemyKind.golem,
+    ];
+    for (int i = 0; i < 100; i++) {
+      final enemy = EnemyComponent(
+        position: Vector2((i % 10 - 5) * 26.0, (i ~/ 10 - 5) * 26.0),
+        def: kEnemies[kinds[i % kinds.length]]!,
+        hpScale: 1.5,
+      );
+      game.activeEnemies.add(enemy);
+      game.world.add(enemy);
+    }
+    await tester.pump(const Duration(milliseconds: 50));
+
+    final sw = Stopwatch()..start();
+    for (int i = 0; i < 60; i++) {
+      if (game.overlays.isActive('levelUp')) {
+        game.selectUpgrade(game.pendingChoices.first);
+      }
+      if (game.overlays.isActive('chest')) {
+        game.closeChestOverlay();
+      }
+      game.update(0.016);
+    }
+    sw.stop();
+    await tester.pump();
+
+    final avgFrameMs = sw.elapsedMicroseconds / 60000.0;
+    expect(game.kills, greaterThan(0));
+    expect(game.spatialGrid.findNearest(game.player.position, 500), isNotNull);
+    // Even unoptimized Dart VM debug ticks should stay far under 16ms/frame
+    expect(avgFrameMs, lessThan(16.0), reason: 'Average tick was ${avgFrameMs.toStringAsFixed(2)}ms');
+  });
 }

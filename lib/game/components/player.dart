@@ -4,6 +4,12 @@ import 'package:flame/sprite.dart';
 import '../emberfall_game.dart';
 
 class PlayerComponent extends PositionComponent with HasGameReference<EmberfallGame> {
+  static final Paint _pixelPaint = Paint()..filterQuality = FilterQuality.none;
+  static final Paint _shadowPaint = Paint()..color = const Color(0x80000000);
+  static final Paint _hpBgPaint = Paint()..color = const Color(0xFF0E0B16);
+  static final Paint _hpGoodPaint = Paint()..color = const Color(0xFF44C454);
+  static final Paint _hpLowPaint = Paint()..color = const Color(0xFFFF3855);
+
   final String spriteAsset;
   late SpriteAnimation _anim;
   late SpriteAnimationTicker _ticker;
@@ -11,8 +17,6 @@ class PlayerComponent extends PositionComponent with HasGameReference<EmberfallG
   final Vector2 facingDir = Vector2(1, 0);
   bool _facingLeft = false;
   double invulnTimer = 0;
-
-  final Paint _pixelPaint = Paint()..filterQuality = FilterQuality.none;
 
   PlayerComponent({required this.spriteAsset})
       : super(
@@ -50,43 +54,38 @@ class PlayerComponent extends PositionComponent with HasGameReference<EmberfallG
 
   @override
   void render(Canvas canvas) {
-    // Blink briefly during post-hit invulnerability
     if (invulnTimer > 0 && ((invulnTimer * 18).floor().isEven)) {
       return;
     }
 
-    // Crisp drop shadow
     canvas.drawOval(
       Rect.fromCenter(
-        center: Offset(size.x / 2, size.y - 3),
+        center: Offset(size.x * 0.5, size.y - 3),
         width: 24,
         height: 9,
       ),
-      Paint()..color = const Color(0x80000000),
+      _shadowPaint,
     );
 
-    canvas.save();
     if (_facingLeft) {
+      canvas.save();
       canvas.translate(size.x, 0);
       canvas.scale(-1, 1);
+      _ticker.getSprite().render(canvas, size: size, overridePaint: _pixelPaint);
+      canvas.restore();
+    } else {
+      _ticker.getSprite().render(canvas, size: size, overridePaint: _pixelPaint);
     }
-    _ticker.getSprite().render(canvas, size: size, overridePaint: _pixelPaint);
-    canvas.restore();
 
-    // Compact crisp pixel HP bar underneath feet
     const barW = 34.0;
     const barH = 4.5;
-    final bx = (size.x - barW) / 2;
+    final bx = (size.x - barW) * 0.5;
     final by = size.y + 4;
     final pct = (game.hp / game.build.maxHp).clamp(0.0, 1.0);
-    canvas.drawRect(
-      Rect.fromLTWH(bx - 1, by - 1, barW + 2, barH + 2),
-      Paint()..color = const Color(0xFF0E0B16),
-    );
+    canvas.drawRect(Rect.fromLTWH(bx - 1, by - 1, barW + 2, barH + 2), _hpBgPaint);
     canvas.drawRect(
       Rect.fromLTWH(bx, by, barW * pct, barH),
-      Paint()
-        ..color = pct > 0.35 ? const Color(0xFF44C454) : const Color(0xFFFF3855),
+      pct > 0.35 ? _hpGoodPaint : _hpLowPaint,
     );
   }
 }

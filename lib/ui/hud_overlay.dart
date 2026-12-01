@@ -11,15 +11,16 @@ class HudOverlay extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return ValueListenableBuilder<HudSnapshot>(
-      valueListenable: game.hudNotifier,
-      builder: (context, hud, _) {
-        final xpPct = (hud.xp / hud.xpToNext).clamp(0.0, 1.0);
-        return IgnorePointer(
-          ignoring: false,
-          child: Stack(
-            fit: StackFit.expand,
-            children: [
+    return RepaintBoundary(
+      child: ValueListenableBuilder<HudSnapshot>(
+        valueListenable: game.hudNotifier,
+        builder: (context, hud, _) {
+          final xpPct = (hud.xp / hud.xpToNext).clamp(0.0, 1.0);
+          return IgnorePointer(
+            ignoring: false,
+            child: Stack(
+              fit: StackFit.expand,
+              children: [
               // Subtle red danger border when HP is critical
               if (hud.lowHp)
                 IgnorePointer(
@@ -280,7 +281,8 @@ class HudOverlay extends StatelessWidget {
             ],
           ),
         );
-      },
+        },
+      ),
     );
   }
 }

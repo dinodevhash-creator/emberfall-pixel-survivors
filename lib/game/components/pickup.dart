@@ -14,18 +14,21 @@ enum PickupKind {
 }
 
 class PickupComponent extends PositionComponent with HasGameReference<EmberfallGame> {
+  static final Random _rng = Random();
+  static final Paint _pixelPaint = Paint()..filterQuality = FilterQuality.none;
+  static final Paint _chestGlowPaint = Paint()..color = const Color(0x44FFD444);
+
   final PickupKind kind;
   final int value;
   bool magnetized = false;
   late Sprite _sprite;
   double _bobPhase;
-  final Paint _pixelPaint = Paint()..filterQuality = FilterQuality.none;
 
   PickupComponent({
     required Vector2 position,
     required this.kind,
     this.value = 5,
-  })  : _bobPhase = Random().nextDouble() * pi * 2,
+  })  : _bobPhase = _rng.nextDouble() * pi * 2,
         super(
           position: position,
           size: Vector2.all(kind == PickupKind.chest ? 34 : 18),
@@ -60,7 +63,9 @@ class PickupComponent extends PositionComponent with HasGameReference<EmberfallG
   @override
   void update(double dt) {
     super.update(dt);
-    _bobPhase += dt * 4.5;
+    if (!game.lowGraphicsMode) {
+      _bobPhase += dt * 4.5;
+    }
 
     final playerPos = game.player.position;
     final dx = playerPos.x - position.x;
@@ -89,12 +94,14 @@ class PickupComponent extends PositionComponent with HasGameReference<EmberfallG
 
   @override
   void render(Canvas canvas) {
-    final bobY = sin(_bobPhase) * (kind == PickupKind.chest ? 2.5 : 1.8);
+    final bobY = game.lowGraphicsMode
+        ? 0.0
+        : sin(_bobPhase) * (kind == PickupKind.chest ? 2.5 : 1.6);
     if (kind == PickupKind.chest) {
       canvas.drawCircle(
-        Offset(size.x / 2, size.y / 2),
-        22 + sin(_bobPhase) * 3,
-        Paint()..color = const Color(0x44FFD444),
+        Offset(size.x * 0.5, size.y * 0.5),
+        22 + sin(_bobPhase) * 2.5,
+        _chestGlowPaint,
       );
     }
     _sprite.render(
