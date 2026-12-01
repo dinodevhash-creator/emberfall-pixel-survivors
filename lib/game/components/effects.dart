@@ -2,6 +2,7 @@ import 'dart:math';
 import 'package:flame/components.dart';
 import 'package:material_ui/material_ui.dart';
 import '../emberfall_game.dart';
+import 'damage_number_layer.dart';
 
 /// High-performance floating damage text: lays out TextPainter ONCE in constructor
 /// (eliminating 1,000+ per-second TextPainter.layout() calls on Android!).
@@ -257,6 +258,7 @@ class HolyGroundZone extends PositionComponent with HasGameReference<EmberfallGa
         radius,
         tickDamage,
         knockback: 18,
+        style: DamageStyle.holy,
       );
     }
     if (_remaining <= 0) {

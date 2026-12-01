@@ -2,6 +2,7 @@ import 'dart:math';
 import 'dart:ui';
 import 'package:flame/components.dart';
 import '../emberfall_game.dart';
+import 'damage_number_layer.dart';
 import 'enemy.dart';
 
 class ProjectileComponent extends PositionComponent with HasGameReference<EmberfallGame> {
@@ -15,6 +16,7 @@ class ProjectileComponent extends PositionComponent with HasGameReference<Emberf
   int remainingPierce;
   double lifetime;
   final bool explosive;
+  final DamageStyle damageStyle;
   final Set<EnemyComponent> _hitEnemies = {};
   late Sprite _sprite;
 
@@ -28,6 +30,7 @@ class ProjectileComponent extends PositionComponent with HasGameReference<Emberf
     this.remainingPierce = 1,
     this.lifetime = 2.1,
     this.explosive = false,
+    this.damageStyle = DamageStyle.normal,
   }) : super(
           position: position,
           size: Vector2.all(hitRadius * 2.1),
@@ -67,7 +70,13 @@ class ProjectileComponent extends PositionComponent with HasGameReference<Emberf
         final enemy = hitTarget!;
         _hitEnemies.add(enemy);
         if (explosive) {
-          game.damageEnemiesInRadius(position, 56, damage, knockback: 90);
+          game.damageEnemiesInRadius(
+            position,
+            56,
+            damage,
+            knockback: 90,
+            style: DamageStyle.fire,
+          );
           game.spawnExplosion(position);
         } else {
           game.hitEnemy(
@@ -75,6 +84,7 @@ class ProjectileComponent extends PositionComponent with HasGameReference<Emberf
             damage,
             knockbackDir: velocity.normalized(),
             knockbackForce: 75,
+            style: damageStyle,
           );
         }
         remainingPierce -= 1;
@@ -163,7 +173,13 @@ class OrbitalRingComponent extends PositionComponent with HasGameReference<Ember
         if (dx * dx + dy * dy <= r * r) {
           _hitCooldowns[enemy] = evolved ? 0.25 : 0.42;
           final kb = (enemy.position - position).normalized();
-          game.hitEnemy(enemy, rawDamage, knockbackDir: kb, knockbackForce: 95);
+          game.hitEnemy(
+            enemy,
+            rawDamage,
+            knockbackDir: kb,
+            knockbackForce: 95,
+            style: DamageStyle.arcane,
+          );
         }
       });
     }

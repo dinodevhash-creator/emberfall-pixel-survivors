@@ -98,6 +98,7 @@ class SaveManager extends ChangeNotifier {
   bool bgmEnabled = true;
   bool sfxEnabled = true;
   bool lowGraphicsMode = false;
+  bool showDamageNumbers = true;
 
   // Story, Chronicle, Nightmare & Achievements state
   String storyLanguage = 'id'; // 'id' or 'en'
@@ -135,6 +136,7 @@ class SaveManager extends ChangeNotifier {
     bgmEnabled = p.getBool('bgmEnabled') ?? true;
     sfxEnabled = p.getBool('sfxEnabled') ?? true;
     lowGraphicsMode = p.getBool('lowGraphicsMode') ?? false;
+    showDamageNumbers = p.getBool('showDamageNumbers') ?? true;
 
     storyLanguage = p.getString('storyLanguage') ?? 'id';
     prologueSeen = p.getBool('prologueSeen') ?? false;
@@ -167,6 +169,7 @@ class SaveManager extends ChangeNotifier {
     await p.setBool('bgmEnabled', bgmEnabled);
     await p.setBool('sfxEnabled', sfxEnabled);
     await p.setBool('lowGraphicsMode', lowGraphicsMode);
+    await p.setBool('showDamageNumbers', showDamageNumbers);
 
     await p.setString('storyLanguage', storyLanguage);
     await p.setBool('prologueSeen', prologueSeen);
@@ -185,6 +188,12 @@ class SaveManager extends ChangeNotifier {
 
   Future<void> setLowGraphicsMode(bool value) async {
     lowGraphicsMode = value;
+    notifyListeners();
+    await _persist();
+  }
+
+  Future<void> setShowDamageNumbers(bool value) async {
+    showDamageNumbers = value;
     notifyListeners();
     await _persist();
   }

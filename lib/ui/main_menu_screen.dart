@@ -402,7 +402,7 @@ class _MainMenuScreenState extends State<MainMenuScreen> {
 
                       const SizedBox(height: 10),
                       Text(
-                        'v1.3.0 • 60FPS OPTIMIZED • 5 ACTS',
+                        'v1.3.1 • 60FPS • DAMAGE FX • 5 ACTS',
                         style: pixelText(
                           size: 9,
                           color: PixelColors.textMuted,

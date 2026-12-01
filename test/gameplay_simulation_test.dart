@@ -263,8 +263,52 @@ void main() {
 
     final avgFrameMs = sw.elapsedMicroseconds / 60000.0;
     expect(game.kills, greaterThan(0));
+    expect(game.damageNumbers.totalSpawned, greaterThan(0));
+    expect(game.damageNumbers.activeCount, lessThanOrEqualTo(20));
     expect(game.spatialGrid.findNearest(game.player.position, 500), isNotNull);
     // Even unoptimized Dart VM debug ticks should stay far under 16ms/frame
     expect(avgFrameMs, lessThan(16.0), reason: 'Average tick was ${avgFrameMs.toStringAsFixed(2)}ms');
+  });
+
+  testWidgets('v1.3.1 Damage numbers spawn on hits, work in Lite Mode, and respect toggle', (tester) async {
+    final env = await mountGame(tester);
+    final game = env.game;
+    final save = env.save;
+
+    expect(save.showDamageNumbers, isTrue);
+
+    final slime = EnemyComponent(
+      position: Vector2(24, 0),
+      def: kEnemies[EnemyKind.golem]!,
+      hpScale: 5.0,
+    );
+    game.activeEnemies.add(slime);
+    game.world.add(slime);
+    await tester.pump(const Duration(milliseconds: 50));
+
+    // Normal hit spawns damage number
+    final before = game.damageNumbers.totalSpawned;
+    game.hitEnemy(slime, 25);
+    expect(game.damageNumbers.totalSpawned, before + 1);
+    expect(game.damageNumbers.activeCount, greaterThanOrEqualTo(1));
+
+    // Lite 60FPS mode STILL displays damage numbers
+    await save.setLowGraphicsMode(true);
+    game.hitEnemy(slime, 30);
+    expect(game.damageNumbers.totalSpawned, before + 2);
+
+    // Turning DAMAGE NUMBERS off hides enemy hit numbers & persists
+    await save.setShowDamageNumbers(false);
+    final reloaded = SaveManager();
+    await reloaded.init();
+    expect(reloaded.showDamageNumbers, isFalse);
+
+    game.hitEnemy(slime, 30);
+    expect(game.damageNumbers.totalSpawned, before + 2);
+
+    // Turning back on restores them immediately
+    await save.setShowDamageNumbers(true);
+    game.hitEnemy(slime, 30);
+    expect(game.damageNumbers.totalSpawned, before + 3);
   });
 }

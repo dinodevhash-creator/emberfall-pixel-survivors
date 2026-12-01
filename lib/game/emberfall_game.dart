@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 
 import 'components/arena_background.dart';
+import 'components/damage_number_layer.dart';
 import 'components/effects.dart';
 import 'components/enemy.dart';
 import 'components/pickup.dart';
@@ -67,6 +68,7 @@ class EmberfallGame extends FlameGame with KeyboardEvents {
   late WaveDirector waveDirector;
   late PlayerComponent player;
   late OrbitalRingComponent orbitalRing;
+  late DamageNumberLayer damageNumbers;
 
   final Random _rng = Random();
   final List<EnemyComponent> activeEnemies = [];
@@ -224,8 +226,10 @@ class EmberfallGame extends FlameGame with KeyboardEvents {
     world.add(ArenaBackground(arena: arena));
     player = PlayerComponent(spriteAsset: hero.spriteAsset);
     orbitalRing = OrbitalRingComponent();
+    damageNumbers = DamageNumberLayer();
     world.add(player);
     world.add(orbitalRing);
+    world.add(damageNumbers);
 
     camera.viewfinder.anchor = Anchor.center;
     _camPos.setFrom(player.position);
@@ -507,6 +511,7 @@ class EmberfallGame extends FlameGame with KeyboardEvents {
           hitRadius: evolved ? 14 : 11,
           remainingPierce: evolved ? 3 : 1,
           explosive: evolved,
+          damageStyle: DamageStyle.fire,
         ),
       );
     }
@@ -534,6 +539,7 @@ class EmberfallGame extends FlameGame with KeyboardEvents {
           hitRadius: 10,
           remainingPierce: evolved ? 5 : (2 + lvl ~/ 2),
           lifetime: 1.5,
+          damageStyle: DamageStyle.arcane,
         ),
       );
     }
@@ -559,10 +565,16 @@ class EmberfallGame extends FlameGame with KeyboardEvents {
       final enemy = _lightningScratch[i];
       if (enemy.isDead || !enemy.isMounted) continue;
       world.add(LightningBoltEffect(targetPosition: enemy.position.clone(), evolved: evolved));
-      hitEnemy(enemy, rawDamage, knockbackForce: 20);
+      hitEnemy(enemy, rawDamage, knockbackForce: 20, style: DamageStyle.lightning);
       enemy.applyStun(evolved ? 0.75 : 0.35);
       if (evolved) {
-        damageEnemiesInRadius(enemy.position, 55, rawDamage * 0.55, knockback: 35);
+        damageEnemiesInRadius(
+          enemy.position,
+          55,
+          rawDamage * 0.55,
+          knockback: 35,
+          style: DamageStyle.lightning,
+        );
       }
     }
     _lightningScratch.clear();
@@ -586,7 +598,13 @@ class EmberfallGame extends FlameGame with KeyboardEvents {
       final e = _aoeScratch[i];
       if (e.isDead || !e.isMounted) continue;
       final kb = _safeDirection(player.position, e.position, Vector2(1, 0));
-      hitEnemy(e, rawDamage, knockbackDir: kb, knockbackForce: evolved ? 130 : 85);
+      hitEnemy(
+        e,
+        rawDamage,
+        knockbackDir: kb,
+        knockbackForce: evolved ? 130 : 85,
+        style: DamageStyle.frost,
+      );
       e.applyChill(chillDur);
       if (evolved) e.applyStun(0.65);
     }
@@ -662,9 +680,11 @@ class EmberfallGame extends FlameGame with KeyboardEvents {
     double rawDamage, {
     Vector2? knockbackDir,
     double knockbackForce = 70,
+    DamageStyle style = DamageStyle.normal,
   }) {
     if (enemy.isDead || !enemy.isMounted) return;
     final rolled = build.rollDamage(rawDamage, _rng);
+    final hitPos = enemy.position;
     enemy.applyHit(
       damage: rolled.damage,
       knockbackDir: knockbackDir,
@@ -677,19 +697,11 @@ class EmberfallGame extends FlameGame with KeyboardEvents {
       AudioManager.instance.playSfx('hit', volume: 0.22, throttleMs: 95);
     }
 
-    final maxTexts = lowGraphicsMode ? 6 : 14;
-    final showText = (!lowGraphicsMode || rolled.isCrit) &&
-        FloatingTextComponent.activeCount < maxTexts;
-    if (showText) {
-      world.add(
-        FloatingTextComponent(
-          position: enemy.position + Vector2((_rng.nextDouble() - 0.5) * 14, -14),
-          text: '${rolled.damage.round()}${rolled.isCrit ? "!" : ""}',
-          color: rolled.isCrit ? const Color(0xFFFFD444) : Colors.white,
-          fontSize: rolled.isCrit ? 16 : 12,
-        ),
-      );
-    }
+    damageNumbers.spawn(
+      position: hitPos,
+      text: '${rolled.damage.round()}${rolled.isCrit ? "!" : ""}',
+      style: rolled.isCrit ? DamageStyle.crit : style,
+    );
   }
 
   void damageEnemiesInRadius(
@@ -697,6 +709,7 @@ class EmberfallGame extends FlameGame with KeyboardEvents {
     double radius,
     double rawDamage, {
     double knockback = 60,
+    DamageStyle style = DamageStyle.normal,
   }) {
     final rSq = radius * radius;
     _aoeScratch.clear();
@@ -709,7 +722,13 @@ class EmberfallGame extends FlameGame with KeyboardEvents {
       final e = _aoeScratch[i];
       if (e.isDead || !e.isMounted) continue;
       final norm = _safeDirection(center, e.position, Vector2(1, 0));
-      hitEnemy(e, rawDamage, knockbackDir: norm, knockbackForce: knockback);
+      hitEnemy(
+        e,
+        rawDamage,
+        knockbackDir: norm,
+        knockbackForce: knockback,
+        style: style,
+      );
     }
     _aoeScratch.clear();
   }
@@ -817,29 +836,20 @@ class EmberfallGame extends FlameGame with KeyboardEvents {
             .round();
         runGold += max(1, amount);
         AudioManager.instance.playSfx('coin', volume: 0.30, throttleMs: 110);
-        if (!lowGraphicsMode && FloatingTextComponent.activeCount < 14) {
-          world.add(
-            FloatingTextComponent(
-              position: player.position + Vector2(0, -24),
-              text: '+${max(1, amount)}g',
-              color: const Color(0xFFFFD444),
-              fontSize: 12,
-            ),
-          );
-        }
+        damageNumbers.spawn(
+          position: player.position,
+          text: '+${max(1, amount)}g',
+          style: DamageStyle.gold,
+        );
       case PickupKind.heart:
         hp = min(build.maxHp, hp + pickup.value);
         AudioManager.instance.playSfx('xp', volume: 0.35);
-        if (FloatingTextComponent.activeCount < 16) {
-          world.add(
-            FloatingTextComponent(
-              position: player.position + Vector2(0, -24),
-              text: '+${pickup.value} HP',
-              color: const Color(0xFF44C454),
-              fontSize: 13,
-            ),
-          );
-        }
+        damageNumbers.spawn(
+          position: player.position,
+          text: '+${pickup.value} HP',
+          style: DamageStyle.heal,
+          ignoreSetting: true,
+        );
       case PickupKind.magnet:
         AudioManager.instance.playSfx('level_up', volume: 0.35);
         showBanner('ARCANE MAGNET ACTIVATED!', duration: 1.8);
@@ -960,13 +970,11 @@ class EmberfallGame extends FlameGame with KeyboardEvents {
     AudioManager.instance.playSfx('hurt', volume: 0.45, throttleMs: 120);
     triggerShake(5.5, 0.22);
 
-    world.add(
-      FloatingTextComponent(
-        position: player.position + Vector2(0, -24),
-        text: '-${amount.round()}',
-        color: const Color(0xFFFF3855),
-        fontSize: 14,
-      ),
+    damageNumbers.spawn(
+      position: player.position,
+      text: '-${amount.round()}',
+      style: DamageStyle.playerHurt,
+      ignoreSetting: true,
     );
 
     if (hp <= 0) {
@@ -977,7 +985,13 @@ class EmberfallGame extends FlameGame with KeyboardEvents {
         AudioManager.instance.playSfx('level_up', volume: 0.55);
         showBanner('SECOND WIND REVIVE!', duration: 2.5);
         triggerShake(8.0, 0.4);
-        damageEnemiesInRadius(player.position, 220, 80, knockback: 220);
+        damageEnemiesInRadius(
+          player.position,
+          220,
+          80,
+          knockback: 220,
+          style: DamageStyle.holy,
+        );
       } else {
         hp = 0;
         _triggerGameOver();

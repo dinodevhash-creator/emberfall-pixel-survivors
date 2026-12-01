@@ -90,6 +90,20 @@ class _PauseOverlayState extends State<PauseOverlay> {
                         ),
                       ],
                     ),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Text('DAMAGE NUMBERS', style: pixelText(size: 12, color: PixelColors.gold)),
+                        Switch(
+                          value: save.showDamageNumbers,
+                          activeThumbColor: PixelColors.gold,
+                          onChanged: (v) async {
+                            await save.setShowDamageNumbers(v);
+                            if (mounted) setState(() {});
+                          },
+                        ),
+                      ],
+                    ),
                     const SizedBox(height: 16),
                     PixelButton(
                       label: 'RESUME BATTLE',
