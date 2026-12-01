@@ -1,37 +1,32 @@
-# Checklist Unggah ke Google Play Console — **Emberfall: Pixel Survivors**
+# Checklist Unggah ke Google Play Console — **Emberfall: Pixel Survivors v1.2.0**
 
-Ikuti langkah berikut untuk mempublikasikan game Anda ke Google Play Store tanpa hambatan:
+## 1. File Build Rilis Siap Unggah (`v1.2.0+3`, API 36, R8, 16 KB Aligned)
+- **Google Play Console (Wajib `.aab`)**: `Emberfall-Pixel-Survivors-v1.0.0.aab` di folder Google Drive Anda *(berisi build terbaru `v1.2.0`, `versionCode=3`)* atau `build/app/outputs/bundle/release/app-release.aab`
+- **Uji Langsung di HP Android (`.apk`)**: `Emberfall-Pixel-Survivors-v1.0.0.apk` di folder Google Drive Anda *(berisi build terbaru `v1.2.0`)*
+- **Cadangan Keystore**: Folder privat `Keystore-RAHASIA` di Google Drive (`upload-keystore.jks` & `key.properties`) — **jangan pernah dibagikan ke publik!**
 
-## 1. Amankan Keystore & Ganti Identitas (Jika Perlu)
-- [ ] **Cadangkan Upload Keystore**: Simpan file `android/app/upload-keystore.jks` dan `android/key.properties` di tempat aman (Google Drive terenkripsi / Password Manager). *Catatan: Jangan pernah commit file `.jks` atau `key.properties` ke repo publik!*
-- [ ] *(Opsional)* Jika ingin memakai Application ID milik studio Anda sendiri:
-  1. Ubah `applicationId` di `android/app/build.gradle.kts` (mis. `com.namastudio.emberfall`).
-  2. Jalankan ulang `flutter build appbundle --release`.
+## 2. Aktifkan URL Privacy Policy (GitHub Pages — Gratis)
+- Halaman `docs/privacy_policy.html` & `docs/index.html` sudah berisi email aktif **`dinodevhash@gmail.com`**.
+- Pastikan **GitHub Pages** aktif di repositori `dinodevhash-creator/emberfall-pixel-survivors` (*Settings → Pages → Branch: `main`, Folder: `/docs`*).
+- Gunakan URL HTTPS ini di Google Play Console:
+  - **Privacy Policy URL**: `https://dinodevhash-creator.github.io/emberfall-pixel-survivors/privacy_policy.html`
+  - **Developer Website**: `https://dinodevhash-creator.github.io/emberfall-pixel-survivors/`
 
-## 2. File Build Rilis yang Sudah Siap
-- **Google Play Console (Wajib `.aab`)**:
-  `build/app/outputs/bundle/release/app-release.aab`
-- **Uji Langsung di HP Android (`.apk`)**:
-  `build/app/outputs/flutter-apk/app-release.apk`
-
-## 3. Siapkan Halaman Privacy Policy
-- [ ] Edit email kontak pada `play_store_assets/privacy_policy.html`.
-- [ ] Unggah file tersebut ke GitHub Pages / Netlify / website pribadi agar mendapatkan tautan HTTPS publik.
-
-## 4. Isi Google Play Console
+## 3. Isi Google Play Console
 1. **Create App**: Pilih *Game*, *Free*, bahasa default Indonesia atau Inggris.
 2. **App Content**:
-   - **Privacy Policy**: Masukkan URL HTTPS dari langkah #3.
+   - **Privacy Policy**: Masukkan URL HTTPS di atas.
    - **App Access**: All functionality is available without special access.
    - **Ads**: No, my app does not contain ads.
    - **Content Rating (IARC)**: Isi kuesioner (Fantasy pixel violence ringan, tanpa pembelian/chat).
    - **Target Audience**: Sesuaikan target usia (mis. 9+ atau 13+).
    - **Data Safety**: Pilih *No* (tidak mengumpulkan/membagikan data pengguna).
 3. **Main Store Listing**:
-   - Salin judul, deskripsi singkat, dan deskripsi lengkap dari `play_store_assets/store_listing_id_en.md`.
+   - Salin judul, deskripsi singkat, dan deskripsi lengkap **v1.2.0** dari `play_store_assets/store_listing_id_en.md`.
    - Unggah **App Icon**: `play_store_assets/icon_512x512.png`.
    - Unggah **Feature Graphic**: `play_store_assets/feature_graphic_1024x500.png`.
-   - Unggah **Phone Screenshots** (portrait): seluruh file PNG di `play_store_assets/screenshots/`.
+   - Unggah **Phone Screenshots** (portrait 1080×1920): 8 file PNG di `play_store_assets/screenshots/`.
 4. **Testing & Production**:
-   - Buka **Internal Testing** → Create New Release → aktifkan **Play App Signing** → unggah `app-release.aab`.
-   - Uji di perangkat Android Anda, lalu lanjutkan ke **Closed Testing** (akun personal baru membutuhkan 12 tester selama 14 hari) sebelum **Production Release**.
+   - Buka **Internal Testing** → Create New Release → aktifkan **Play App Signing** → unggah `.aab`.
+   - Uji langsung 10–15 menit di HP Android Anda (cek kontrol 1 tangan & volume BGM/SFX).
+   - Lanjutkan ke **Closed Testing** (akun personal baru wajib 12 tester opt-in selama 14 hari) → **Production Release**!
