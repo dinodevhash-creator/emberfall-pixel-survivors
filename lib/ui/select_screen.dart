@@ -22,6 +22,8 @@ class SelectScreen extends StatelessWidget {
         final selectedArena = arenaById(saveManager.selectedArenaId);
         final selectedAct = actForArena(selectedArena.id);
         final lang = saveManager.storyLanguage;
+        final nightmareUnlocked = saveManager.isNightmareUnlocked(selectedArena.id);
+        final nightmareOn = saveManager.effectiveNightmareSelected;
 
         return Scaffold(
           backgroundColor: PixelColors.bgDeep,
@@ -46,8 +48,8 @@ class SelectScreen extends StatelessWidget {
                       const SizedBox(width: 12),
                       Expanded(
                         child: Text(
-                          'HEROES & ARENAS',
-                          style: pixelText(size: 18, color: PixelColors.gold, letterSpacing: 1.8),
+                          'HEROES & 5 ACTS',
+                          style: pixelText(size: 18, color: PixelColors.gold, letterSpacing: 1.6),
                         ),
                       ),
                       PixelPanel(
@@ -72,7 +74,7 @@ class SelectScreen extends StatelessWidget {
 
                 Expanded(
                   child: ListView(
-                    padding: const EdgeInsets.fromLTRB(14, 6, 14, 18),
+                    padding: const EdgeInsets.fromLTRB(14, 6, 14, 16),
                     children: [
                       Text(
                         'CHOOSE YOUR SURVIVOR',
@@ -98,15 +100,15 @@ class SelectScreen extends StatelessWidget {
                       ],
                       const SizedBox(height: 12),
                       Text(
-                        'CHOOSE CAMPAIGN ACT / ARENA',
-                        style: pixelText(size: 12, color: PixelColors.cyan, letterSpacing: 1.6),
+                        'CHOOSE CAMPAIGN ACT / ARENA (5 ACTS)',
+                        style: pixelText(size: 12, color: PixelColors.cyan, letterSpacing: 1.4),
                       ),
                       const SizedBox(height: 8),
                       for (final arena in kArenas) ...[
                         _ArenaCard(
                           arena: arena,
                           actBadge:
-                              '${actForArena(arena.id).actNumber}${saveManager.completedActs.contains(arena.id) ? " ★" : ""}',
+                              '${actForArena(arena.id).actNumber}${saveManager.nightmareCompletedActs.contains(arena.id) ? " NM★" : (saveManager.completedActs.contains(arena.id) ? " ★" : "")}',
                           unlocked: saveManager.unlockedArenas.contains(arena.id),
                           selected: saveManager.selectedArenaId == arena.id,
                           gold: saveManager.gold,
@@ -125,53 +127,120 @@ class SelectScreen extends StatelessWidget {
                   ),
                 ),
 
-                // Sticky Launch CTA
+                // Nightmare Mode Ascension Toggle + Sticky Launch CTA
                 Padding(
-                  padding: const EdgeInsets.fromLTRB(14, 6, 14, 16),
-                  child: PixelButton(
-                    label: '${selectedAct.actNumber}: ${selectedArena.name.toUpperCase()}',
-                    icon: Icons.local_fire_department,
-                    height: 54,
-                    fontSize: 15,
-                    color: PixelColors.ember,
-                    borderColor: PixelColors.gold,
-                    onPressed: () {
-                      AudioManager.instance.playSfx('click');
-                      if (!saveManager.seenBriefings.contains(selectedArena.id)) {
-                        Navigator.of(context).pushReplacement(
-                          MaterialPageRoute(
-                            builder: (ctx) => StoryCutsceneScreen(
-                              saveManager: saveManager,
-                              slides: selectedAct.briefing,
-                              finalButtonLabel:
-                                  lang == 'id' ? 'MULAI BERTEMPUR' : 'BEGIN BATTLE',
-                              onFinished: () {
-                                saveManager.markBriefingSeen(selectedArena.id);
-                                Navigator.of(ctx).pushReplacement(
-                                  MaterialPageRoute(
-                                    builder: (_) => GameScreen(
-                                      saveManager: saveManager,
-                                      hero: selectedHero,
-                                      arena: selectedArena,
-                                    ),
+                  padding: const EdgeInsets.fromLTRB(14, 4, 14, 14),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      GestureDetector(
+                        onTap: nightmareUnlocked
+                            ? () {
+                                AudioManager.instance.playSfx('click');
+                                saveManager.setSelectedNightmare(!nightmareOn);
+                              }
+                            : null,
+                        child: PixelPanel(
+                          color: nightmareOn
+                              ? const Color(0xFF33104C)
+                              : PixelColors.panelDark,
+                          borderColor: nightmareOn
+                              ? PixelColors.violet
+                              : (nightmareUnlocked
+                                  ? PixelColors.borderLight
+                                  : PixelColors.panelMid),
+                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                          child: Row(
+                            children: [
+                              Icon(
+                                nightmareOn ? Icons.local_fire_department : Icons.dark_mode,
+                                color: nightmareOn
+                                    ? PixelColors.violet
+                                    : PixelColors.textMuted,
+                                size: 20,
+                              ),
+                              const SizedBox(width: 8),
+                              Expanded(
+                                child: Text(
+                                  nightmareUnlocked
+                                      ? (nightmareOn
+                                          ? 'NIGHTMARE MODE ON (+100% GOLD)'
+                                          : 'ENABLE NIGHTMARE MODE (+100% GOLD)')
+                                      : (lang == 'id'
+                                          ? 'TAMATKAN ACT INI UNTUK NIGHTMARE MODE'
+                                          : 'CLEAR THIS ACT TO UNLOCK NIGHTMARE'),
+                                  style: pixelText(
+                                    size: 10,
+                                    color: nightmareOn
+                                        ? PixelColors.gold
+                                        : PixelColors.textMuted,
                                   ),
-                                );
-                              },
-                            ),
+                                ),
+                              ),
+                              if (nightmareUnlocked)
+                                Container(
+                                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                                  color: nightmareOn ? PixelColors.violet : PixelColors.panelMid,
+                                  child: Text(
+                                    nightmareOn ? 'ON' : 'OFF',
+                                    style: pixelText(size: 10, color: PixelColors.textPrimary),
+                                  ),
+                                ),
+                            ],
                           ),
-                        );
-                      } else {
-                        Navigator.of(context).pushReplacement(
-                          MaterialPageRoute(
-                            builder: (_) => GameScreen(
-                              saveManager: saveManager,
-                              hero: selectedHero,
-                              arena: selectedArena,
-                            ),
-                          ),
-                        );
-                      }
-                    },
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      PixelButton(
+                        label: nightmareOn
+                            ? 'NIGHTMARE: ${selectedAct.actNumber} • ${selectedArena.name.toUpperCase()}'
+                            : '${selectedAct.actNumber}: ${selectedArena.name.toUpperCase()}',
+                        icon: Icons.local_fire_department,
+                        height: 52,
+                        fontSize: 13,
+                        color: nightmareOn ? PixelColors.violet : PixelColors.ember,
+                        borderColor: PixelColors.gold,
+                        onPressed: () {
+                          AudioManager.instance.playSfx('click');
+                          if (!saveManager.seenBriefings.contains(selectedArena.id)) {
+                            Navigator.of(context).pushReplacement(
+                              MaterialPageRoute(
+                                builder: (ctx) => StoryCutsceneScreen(
+                                  saveManager: saveManager,
+                                  slides: selectedAct.briefing,
+                                  finalButtonLabel:
+                                      lang == 'id' ? 'MULAI BERTEMPUR' : 'BEGIN BATTLE',
+                                  onFinished: () {
+                                    saveManager.markBriefingSeen(selectedArena.id);
+                                    Navigator.of(ctx).pushReplacement(
+                                      MaterialPageRoute(
+                                        builder: (_) => GameScreen(
+                                          saveManager: saveManager,
+                                          hero: selectedHero,
+                                          arena: selectedArena,
+                                          nightmareMode: nightmareOn,
+                                        ),
+                                      ),
+                                    );
+                                  },
+                                ),
+                              ),
+                            );
+                          } else {
+                            Navigator.of(context).pushReplacement(
+                              MaterialPageRoute(
+                                builder: (_) => GameScreen(
+                                  saveManager: saveManager,
+                                  hero: selectedHero,
+                                  arena: selectedArena,
+                                  nightmareMode: nightmareOn,
+                                ),
+                              ),
+                            );
+                          }
+                        },
+                      ),
+                    ],
                   ),
                 ),
               ],

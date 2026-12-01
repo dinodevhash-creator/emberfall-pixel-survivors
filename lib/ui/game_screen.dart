@@ -18,12 +18,14 @@ class GameScreen extends StatefulWidget {
   final SaveManager saveManager;
   final HeroDef hero;
   final ArenaDef arena;
+  final bool nightmareMode;
 
   const GameScreen({
     super.key,
     required this.saveManager,
     required this.hero,
     required this.arena,
+    this.nightmareMode = false,
   });
 
   @override
@@ -69,6 +71,7 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
       saveManager: widget.saveManager,
       hero: widget.hero,
       arena: widget.arena,
+      nightmareMode: widget.nightmareMode,
       onExitToMenu: () {
         if (mounted) Navigator.of(context).pop();
       },

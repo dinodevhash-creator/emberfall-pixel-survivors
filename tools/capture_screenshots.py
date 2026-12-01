@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Capture authentic 1080x1920 portrait Play Store screenshots from the built Flutter Web app."""
+"""Capture authentic 1080x1920 portrait Play Store screenshots for v1.2.0."""
 
 import functools
 import http.server
@@ -46,68 +46,61 @@ def main():
             page.goto(url, wait_until="networkidle", timeout=60000)
             time.sleep(4.5)
 
-            # 1. Main Menu (v1.1.0 with Story Campaign & Chronicle buttons)
+            # 1. Main Menu v1.2.0
             page.screenshot(path=os.path.join(OUT_DIR, "01_main_menu.png"))
             print("Captured 01_main_menu.png")
 
-            # 2. Tap PROLOG button (bottom-right of story row: ~x=365, y=735)
-            page.mouse.click(365, 735)
-            time.sleep(2.2)
-            # Tap center once to reveal full text cleanly
-            page.mouse.click(225, 500)
-            time.sleep(0.5)
-            page.screenshot(path=os.path.join(OUT_DIR, "06_story_prologue.png"))
-            print("Captured 06_story_prologue.png")
-            # Skip prologue (top-right: ~x=390, y=30)
-            page.mouse.click(390, 30)
-            time.sleep(0.9)
-
-            # 3. Tap CHRONICLE & LORE (bottom-left of story row: ~x=150, y=735)
-            page.mouse.click(150, 735)
+            # 2. Tap KRONIK (bottom-left of Row 3: ~x=85, y=735)
+            page.mouse.click(85, 735)
             time.sleep(1.0)
             page.screenshot(path=os.path.join(OUT_DIR, "07_chronicle_codex.png"))
             print("Captured 07_chronicle_codex.png")
-            # Back to menu (top-left: x=34, y=36)
             page.mouse.click(34, 36)
             time.sleep(0.9)
 
-            # 4. Tap HEROES & ARENAS (~x=120, y=680)
-            page.mouse.click(120, 680)
+            # 3. Tap MISI 15 (bottom-center of Row 3: ~x=245, y=735)
+            page.mouse.click(245, 735)
+            time.sleep(1.0)
+            page.screenshot(path=os.path.join(OUT_DIR, "08_quests_achievements.png"))
+            print("Captured 08_quests_achievements.png")
+            page.mouse.click(34, 36)
+            time.sleep(0.9)
+
+            # 4. Tap PROLOG (bottom-right of Row 3: ~x=380, y=735)
+            page.mouse.click(380, 735)
+            time.sleep(2.0)
+            page.mouse.click(225, 500)
+            time.sleep(0.4)
+            page.screenshot(path=os.path.join(OUT_DIR, "06_story_prologue.png"))
+            print("Captured 06_story_prologue.png")
+            page.mouse.click(390, 30)
+            time.sleep(0.9)
+
+            # 5. Tap HEROES & ACTS (~x=120, y=682)
+            page.mouse.click(120, 682)
             time.sleep(1.0)
             page.screenshot(path=os.path.join(OUT_DIR, "02_heroes_arenas.png"))
             print("Captured 02_heroes_arenas.png")
             page.mouse.click(34, 36)
             time.sleep(0.9)
 
-            # 5. Tap ARMORY (~x=330, y=680)
-            page.mouse.click(330, 680)
+            # 6. Tap ARMORY (~x=330, y=682)
+            page.mouse.click(330, 682)
             time.sleep(1.0)
             page.screenshot(path=os.path.join(OUT_DIR, "03_armory.png"))
             print("Captured 03_armory.png")
             page.mouse.click(34, 36)
             time.sleep(0.9)
 
-            # 6. Tap START SURVIVAL RUN (~x=225, y=620) -> first-time Act I Briefing opens
-            page.mouse.click(225, 620)
-            time.sleep(1.2)
-            # Skip Act I Briefing into live combat
+            # 7. Tap START SURVIVAL RUN (~x=225, y=625) -> Act I Briefing -> Skip into Combat
+            page.mouse.click(225, 625)
+            time.sleep(1.1)
             page.mouse.click(390, 30)
-            time.sleep(2.2)
-
-            # Capture live combat with opening hero RPG dialogue bar visible!
-            page.mouse.move(225, 580)
-            page.mouse.down()
-            for dx, dy, dur in [
-                (270, 560, 1.0),
-                (250, 535, 1.0),
-            ]:
-                page.mouse.move(dx, dy, steps=8)
-                time.sleep(dur)
+            time.sleep(2.0)
             page.screenshot(path=os.path.join(OUT_DIR, "04_combat_action.png"))
-            page.mouse.up()
             print("Captured 04_combat_action.png")
 
-            # 7. Pause overlay (top-right pause button ~x=422, y=46)
+            # 8. Pause overlay
             page.mouse.click(422, 46)
             time.sleep(0.9)
             page.screenshot(path=os.path.join(OUT_DIR, "05_pause_stats.png"))
@@ -120,7 +113,7 @@ def main():
     if errors:
         print("Page errors:", errors)
         raise SystemExit(1)
-    print("Zero runtime page errors! All 7 Play Store screenshots captured cleanly.")
+    print("Zero runtime page errors! All 8 Play Store screenshots captured cleanly.")
 
 
 if __name__ == "__main__":

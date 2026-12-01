@@ -62,10 +62,11 @@ void main() {
     return (game: game, save: save);
   }
 
-  test('Story data covers all 3 Acts, all 3 Heroes, and all 8 Bestiary enemies in ID & EN', () {
+  test('Story data covers all 5 Acts, all 3 Heroes, and all 10 Bestiary enemies in ID & EN', () {
     expect(kPrologueSlides.length, 3);
-    expect(kStoryActs.length, 3);
+    expect(kStoryActs.length, 5);
     expect(kHeroLore.keys, containsAll(['kael', 'lyra', 'vex']));
+    expect(EnemyKind.values.length, 10);
     for (final kind in EnemyKind.values) {
       final lore = kBestiaryLore[kind]!;
       expect(lore.of('id'), isNotEmpty);
@@ -154,13 +155,13 @@ void main() {
     expect(find.textContaining('KAEL'), findsOneWidget);
 
     // Switch to Bestiary tab
-    await tester.tap(find.text('BESTIARY (2/8)'));
+    await tester.tap(find.text('BESTIARY (2/10)'));
     await tester.pumpAndSettle();
     expect(find.text('VENOM SLIME'), findsOneWidget);
     expect(find.text('???'), findsWidgets);
   });
 
-  testWidgets('MainMenu displays Chronicle & Prologue story buttons and language toggle', (tester) async {
+  testWidgets('MainMenu displays Chronicle, Quests & Prologue story buttons and language toggle', (tester) async {
     SharedPreferences.setMockInitialValues({});
     final save = SaveManager();
     await save.init();
@@ -168,14 +169,16 @@ void main() {
     await tester.pumpWidget(EmberfallApp(saveManager: save));
     await tester.pumpAndSettle();
 
-    expect(find.text('CHRONICLE & LORE'), findsOneWidget);
+    expect(find.text('KRONIK'), findsOneWidget);
+    expect(find.text('MISI 15'), findsOneWidget);
     expect(find.text('PROLOG ★'), findsOneWidget);
     expect(find.text('ID'), findsOneWidget);
 
     await tester.tap(find.text('ID'));
     await tester.pumpAndSettle();
     expect(find.text('EN'), findsOneWidget);
-    expect(find.text('CHRONICLE CODEX'), findsOneWidget);
+    expect(find.text('CHRONICLE'), findsOneWidget);
+    expect(find.text('QUESTS'), findsOneWidget);
   });
 
   testWidgets('Opening Hero dialogue and drag hint never overlap vertically', (tester) async {

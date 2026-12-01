@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import '../game/data/story_data.dart';
 import '../game/emberfall_game.dart';
 import '../game/systems/audio_manager.dart';
+import 'ending_credits_screen.dart';
 import 'pixel_theme.dart';
 import 'story_cutscene_screen.dart';
 
@@ -18,12 +19,15 @@ class ResultOverlay extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isVictory = game.victoryAchieved && !game.runEnded;
+    final isActV = game.arena.id == 'rift';
     final lang = game.saveManager.storyLanguage;
     final act = actForArena(game.arena.id);
     final title = isVictory
-        ? '${act.actNumber} VICTORY!'
+        ? (game.nightmareMode ? 'NIGHTMARE VICTORY!' : '${act.actNumber} VICTORY!')
         : (game.victoryAchieved ? 'ENDLESS LEGEND!' : 'YOU FALL...');
-    final accent = isVictory ? PixelColors.gold : PixelColors.crimson;
+    final accent = isVictory
+        ? (game.nightmareMode ? PixelColors.violet : PixelColors.gold)
+        : PixelColors.crimson;
 
     return Container(
       color: const Color(0xDC090612),
@@ -47,7 +51,8 @@ class ResultOverlay extends StatelessWidget {
                     const SizedBox(height: 10),
                     Text(
                       title,
-                      style: pixelText(size: 24, color: accent, letterSpacing: 2.2),
+                      textAlign: TextAlign.center,
+                      style: pixelText(size: 22, color: accent, letterSpacing: 2.0),
                     ),
                     const SizedBox(height: 6),
                     Text(
@@ -73,25 +78,73 @@ class ResultOverlay extends StatelessWidget {
                     ),
                     const SizedBox(height: 16),
                     if (isVictory) ...[
-                      PixelButton(
-                        label: lang == 'id' ? 'TONTON EPILOG ${act.actNumber}' : 'WATCH ${act.actNumber} EPILOGUE',
-                        icon: Icons.auto_stories,
-                        color: PixelColors.goldDark,
-                        borderColor: PixelColors.gold,
-                        onPressed: () {
-                          AudioManager.instance.playSfx('click');
-                          Navigator.of(context).push(
-                            MaterialPageRoute(
-                              builder: (ctx) => StoryCutsceneScreen(
-                                saveManager: game.saveManager,
-                                slides: act.epilogue,
-                                finalButtonLabel: lang == 'id' ? 'SELESAI' : 'CONTINUE',
-                                onFinished: () => Navigator.of(ctx).pop(),
+                      if (isActV) ...[
+                        PixelButton(
+                          label: lang == 'id'
+                              ? 'TONTON MOVIE ENDING & CREDITS ★'
+                              : 'WATCH MOVIE ENDING & CREDITS ★',
+                          icon: Icons.movie,
+                          color: PixelColors.goldDark,
+                          borderColor: PixelColors.gold,
+                          onPressed: () {
+                            AudioManager.instance.playSfx('click');
+                            Navigator.of(context).push(
+                              MaterialPageRoute(
+                                builder: (ctx) => EndingCreditsScreen(
+                                  saveManager: game.saveManager,
+                                  onDone: () => Navigator.of(ctx).pop(),
+                                ),
                               ),
-                            ),
-                          );
-                        },
-                      ),
+                            );
+                          },
+                        ),
+                      ] else ...[
+                        PixelButton(
+                          label: lang == 'id'
+                              ? 'TONTON EPILOG ${act.actNumber}'
+                              : 'WATCH ${act.actNumber} EPILOGUE',
+                          icon: Icons.auto_stories,
+                          color: PixelColors.goldDark,
+                          borderColor: PixelColors.gold,
+                          onPressed: () {
+                            AudioManager.instance.playSfx('click');
+                            Navigator.of(context).push(
+                              MaterialPageRoute(
+                                builder: (ctx) => StoryCutsceneScreen(
+                                  saveManager: game.saveManager,
+                                  slides: act.epilogue,
+                                  finalButtonLabel: lang == 'id' ? 'SELESAI' : 'CONTINUE',
+                                  onFinished: () => Navigator.of(ctx).pop(),
+                                ),
+                              ),
+                            );
+                          },
+                        ),
+                      ],
+                      if (game.nightmareMode) ...[
+                        const SizedBox(height: 10),
+                        PixelButton(
+                          label: lang == 'id'
+                              ? 'EPILOG RAHASIA NIGHTMARE ★'
+                              : 'SECRET NIGHTMARE EPILOGUE ★',
+                          icon: Icons.dark_mode,
+                          color: const Color(0xFF3A1456),
+                          borderColor: PixelColors.violet,
+                          onPressed: () {
+                            AudioManager.instance.playSfx('click');
+                            Navigator.of(context).push(
+                              MaterialPageRoute(
+                                builder: (ctx) => StoryCutsceneScreen(
+                                  saveManager: game.saveManager,
+                                  slides: kNightmareSecretEpilogue,
+                                  finalButtonLabel: lang == 'id' ? 'TUTUP' : 'CLOSE',
+                                  onFinished: () => Navigator.of(ctx).pop(),
+                                ),
+                              ),
+                            );
+                          },
+                        ),
+                      ],
                       const SizedBox(height: 10),
                       PixelButton(
                         label: 'CONTINUE ENDLESS MODE',

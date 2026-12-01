@@ -387,6 +387,80 @@ def make_boss_frame(step):
     return img
 
 
+def make_glacial_boss_frame(step):
+    """Glacial Sovereign 48x48 pixel art Act IV Boss."""
+    img = Image.new("RGBA", (48, 48), (0, 0, 0, 0))
+    d = ImageDraw.Draw(img)
+    dy = -1 if step % 2 == 1 else 0
+    glow = PAL["w"] if step % 2 == 0 else PAL["C"]
+
+    # Frost cape
+    d.polygon([(9, 14 + dy), (38, 14 + dy), (44, 42 + dy), (3, 42 + dy)], fill=PAL["B"], outline=PAL["k"])
+    d.polygon([(13, 18 + dy), (34, 18 + dy), (39, 39 + dy), (8, 39 + dy)], fill=PAL["c"])
+    # Crystal pauldrons
+    d.polygon([(5, 20 + dy), (10, 9 + dy), (17, 20 + dy)], fill=PAL["C"], outline=PAL["k"])
+    d.polygon([(30, 20 + dy), (37, 9 + dy), (42, 20 + dy)], fill=PAL["C"], outline=PAL["k"])
+    # Armor torso
+    d.rectangle([14, 15 + dy, 33, 35 + dy], fill=PAL["B"], outline=PAL["k"])
+    d.rectangle([17, 18 + dy, 30, 31 + dy], fill=PAL["c"])
+    d.polygon([(23, 19 + dy), (28, 24 + dy), (23, 29 + dy), (18, 24 + dy)], fill=glow, outline=PAL["k"])
+    # Ice Crown + Head
+    d.rectangle([16, 7 + dy, 31, 17 + dy], fill=PAL["B"], outline=PAL["k"])
+    d.polygon([(16, 8 + dy), (19, 1 + dy), (22, 8 + dy)], fill=PAL["C"], outline=PAL["k"])
+    d.polygon([(22, 8 + dy), (24, 0 + dy), (26, 8 + dy)], fill=PAL["w"], outline=PAL["k"])
+    d.polygon([(26, 8 + dy), (29, 1 + dy), (31, 8 + dy)], fill=PAL["C"], outline=PAL["k"])
+    d.rectangle([19, 11 + dy, 22, 13 + dy], fill=glow)
+    d.rectangle([25, 11 + dy, 28, 13 + dy], fill=glow)
+    # Glacial Halberd
+    sw = -2 if step in (1, 2) else 1
+    d.rectangle([39, 3 + dy + sw, 43, 38 + dy + sw], fill=PAL["B"], outline=PAL["k"])
+    d.polygon([(35, 6 + dy + sw), (45, 2 + dy + sw), (46, 17 + dy + sw), (36, 14 + dy + sw)], fill=PAL["C"], outline=PAL["k"])
+    d.line([(41, 4 + dy + sw), (41, 16 + dy + sw)], fill=PAL["w"])
+    # Greaves
+    d.rectangle([15, 35, 22, 44 - (step % 2)], fill=PAL["B"], outline=PAL["k"])
+    d.rectangle([25, 35, 32, 44 - ((step + 1) % 2)], fill=PAL["B"], outline=PAL["k"])
+    return img
+
+
+def make_ascended_boss_frame(step):
+    """Malakor Ascended 48x48 pixel art Act V True Final Boss."""
+    img = Image.new("RGBA", (48, 48), (0, 0, 0, 0))
+    d = ImageDraw.Draw(img)
+    dy = -2 if step % 2 == 1 else 0
+    core = PAL["y"] if step % 2 == 0 else PAL["m"]
+
+    # Six-winged cosmic void wings
+    flap = 2 if step in (1, 2) else 0
+    d.polygon([(12, 16 + dy), (1, 6 + dy + flap), (4, 28 + dy), (14, 24 + dy)], fill=PAL["P"], outline=PAL["k"])
+    d.polygon([(35, 16 + dy), (46, 6 + dy + flap), (43, 28 + dy), (33, 24 + dy)], fill=PAL["P"], outline=PAL["k"])
+    d.polygon([(11, 18 + dy), (3, 12 + dy + flap), (7, 25 + dy)], fill=PAL["m"])
+    d.polygon([(36, 18 + dy), (44, 12 + dy + flap), (40, 25 + dy)], fill=PAL["m"])
+
+    # Radiant Obsidian Armor
+    d.polygon([(12, 14 + dy), (35, 14 + dy), (40, 42 + dy), (7, 42 + dy)], fill=PAL["R"], outline=PAL["k"])
+    d.rectangle([15, 14 + dy, 32, 34 + dy], fill=PAL["d"], outline=PAL["k"])
+    d.rectangle([18, 17 + dy, 29, 30 + dy], fill=PAL["P"])
+    d.polygon([(23, 18 + dy), (28, 24 + dy), (23, 30 + dy), (18, 24 + dy)], fill=core, outline=PAL["y"])
+
+    # Ascended Solar-Void Crown & Demon Mask
+    d.ellipse([15, 3 + dy, 32, 18 + dy], fill=PAL["d"], outline=PAL["y"])
+    d.polygon([(15, 9 + dy), (7, 0 + dy), (13, 13 + dy)], fill=PAL["y"], outline=PAL["k"])
+    d.polygon([(32, 9 + dy), (40, 0 + dy), (34, 13 + dy)], fill=PAL["y"], outline=PAL["k"])
+    d.rectangle([19, 9 + dy, 22, 12 + dy], fill=PAL["y"])
+    d.rectangle([25, 9 + dy, 28, 12 + dy], fill=PAL["y"])
+    d.point((23, 6 + dy), fill=PAL["m"])
+
+    # Astral Greatsword
+    sw = -2 if step in (1, 2) else 1
+    d.rectangle([38, 2 + dy + sw, 44, 30 + dy + sw], fill=PAL["p"], outline=PAL["k"])
+    d.rectangle([40, 4 + dy + sw, 42, 28 + dy + sw], fill=core)
+    d.rectangle([35, 30 + dy + sw, 46, 33 + dy + sw], fill=PAL["y"], outline=PAL["k"])
+    # Floating Shadow Boots
+    d.rectangle([16, 35 + dy, 22, 43 + dy], fill=PAL["d"], outline=PAL["y"])
+    d.rectangle([25, 35 + dy, 31, 43 + dy], fill=PAL["d"], outline=PAL["y"])
+    return img
+
+
 def generate_enemies():
     # Slime
     s0, s1 = draw_grid(SLIME_0), draw_grid(SLIME_1)
@@ -414,8 +488,12 @@ def generate_enemies():
     make_strip([make_golem_frame(i) for i in range(4)], scale=2).save(os.path.join(OUT_DIR, "enemy_golem.png"))
     # Mini-Boss
     make_strip([make_miniboss_frame(i) for i in range(4)], scale=2).save(os.path.join(OUT_DIR, "enemy_miniboss.png"))
-    # Final Boss
+    # Act I-III Boss: Crimson Dreadlord
     make_strip([make_boss_frame(i) for i in range(4)], scale=2).save(os.path.join(OUT_DIR, "enemy_boss.png"))
+    # Act IV Boss: Glacial Sovereign
+    make_strip([make_glacial_boss_frame(i) for i in range(4)], scale=2).save(os.path.join(OUT_DIR, "enemy_glacial_boss.png"))
+    # Act V True Final Boss: Malakor Ascended
+    make_strip([make_ascended_boss_frame(i) for i in range(4)], scale=2).save(os.path.join(OUT_DIR, "enemy_ascended_boss.png"))
 
 
 # ---------------- PICKUPS & PROJECTILES ----------------
@@ -729,6 +807,41 @@ def generate_tiles():
             d.line([(6, 12), (10, 14), (13, 12)], fill=(192, 54, 34, 255))
             d.point((10, 14), fill=(246, 146, 42, 255))
         name = "tile_citadel_alt.png" if alt else "tile_citadel.png"
+        img.resize((64, 64), Image.NEAREST).save(os.path.join(OUT_DIR, name))
+
+    # Frozen Sanctum (Act IV)
+    for alt in (False, True):
+        img = Image.new("RGBA", (32, 32), (16, 28, 46, 255))
+        d = ImageDraw.Draw(img)
+        d.rectangle([0, 0, 15, 15], fill=(20, 36, 58, 255), outline=(12, 22, 36, 255))
+        d.rectangle([16, 0, 31, 15], fill=(18, 33, 54, 255), outline=(12, 22, 36, 255))
+        d.rectangle([0, 16, 15, 31], fill=(18, 34, 55, 255), outline=(12, 22, 36, 255))
+        d.rectangle([16, 16, 31, 31], fill=(22, 39, 62, 255), outline=(12, 22, 36, 255))
+        for x, y in [(4, 6), (21, 5), (9, 23), (26, 25)]:
+            d.point((x, y), fill=(48, 92, 138, 255))
+        if alt:
+            # Tiny sparkling frost crystal
+            d.line([(12, 13), (12, 18)], fill=(120, 214, 248, 255))
+            d.line([(10, 15), (14, 15)], fill=(120, 214, 248, 255))
+            d.point((12, 15), fill=(235, 250, 255, 255))
+        name = "tile_sanctum_alt.png" if alt else "tile_sanctum.png"
+        img.resize((64, 64), Image.NEAREST).save(os.path.join(OUT_DIR, name))
+
+    # Abyssal Rift (Act V)
+    for alt in (False, True):
+        img = Image.new("RGBA", (32, 32), (18, 12, 30, 255))
+        d = ImageDraw.Draw(img)
+        d.rectangle([0, 0, 31, 31], outline=(11, 7, 20, 255))
+        d.line([(0, 16), (31, 16)], fill=(11, 7, 20, 255))
+        d.line([(16, 0), (16, 31)], fill=(11, 7, 20, 255))
+        for x, y in [(6, 5), (24, 9), (8, 24), (22, 27)]:
+            d.point((x, y), fill=(42, 24, 68, 255))
+        if alt:
+            # Cosmic violet reality rift
+            d.line([(7, 10), (11, 14), (15, 11)], fill=(146, 66, 208, 255))
+            d.point((11, 14), fill=(224, 96, 224, 255))
+            d.point((24, 22), fill=(255, 212, 68, 255))
+        name = "tile_rift_alt.png" if alt else "tile_rift.png"
         img.resize((64, 64), Image.NEAREST).save(os.path.join(OUT_DIR, name))
 
 

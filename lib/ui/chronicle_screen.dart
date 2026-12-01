@@ -4,6 +4,7 @@ import '../game/data/heroes_data.dart';
 import '../game/data/story_data.dart';
 import '../game/systems/audio_manager.dart';
 import '../game/systems/save_manager.dart';
+import 'ending_credits_screen.dart';
 import 'pixel_theme.dart';
 import 'story_cutscene_screen.dart';
 
@@ -28,6 +29,18 @@ class _ChronicleScreenState extends State<ChronicleScreen> {
           slides: slides,
           finalButtonLabel: cta,
           onFinished: () => Navigator.of(ctx).pop(),
+        ),
+      ),
+    );
+  }
+
+  void _openMovieEnding() {
+    AudioManager.instance.playSfx('click');
+    Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (ctx) => EndingCreditsScreen(
+          saveManager: widget.saveManager,
+          onDone: () => Navigator.of(ctx).pop(),
         ),
       ),
     );
@@ -93,7 +106,7 @@ class _ChronicleScreenState extends State<ChronicleScreen> {
                   child: Row(
                     children: [
                       _TabChip(
-                        label: lang == 'id' ? 'CERITA' : 'ACTS',
+                        label: lang == 'id' ? 'CERITA (5)' : 'ACTS (5)',
                         active: _tab == 0,
                         onTap: () => setState(() => _tab = 0),
                       ),
@@ -129,6 +142,8 @@ class _ChronicleScreenState extends State<ChronicleScreen> {
 
   Widget _buildActsTab(SaveManager save, String lang) {
     final doneCount = save.completedActs.length;
+    final nmCount = save.nightmareCompletedActs.length;
+
     return ListView(
       padding: const EdgeInsets.fromLTRB(14, 4, 14, 24),
       children: [
@@ -149,8 +164,8 @@ class _ChronicleScreenState extends State<ChronicleScreen> {
                     const SizedBox(height: 4),
                     Text(
                       lang == 'id'
-                          ? 'Progres Campaign: $doneCount / 3 Babak Selesai'
-                          : 'Campaign Progress: $doneCount / 3 Acts Cleared',
+                          ? 'Campaign: $doneCount/5 Babak • Nightmare: $nmCount/5'
+                          : 'Campaign: $doneCount/5 Acts • Nightmare: $nmCount/5',
                       style: pixelText(size: 10, color: PixelColors.cyan, weight: FontWeight.w600),
                     ),
                   ],
@@ -173,15 +188,74 @@ class _ChronicleScreenState extends State<ChronicleScreen> {
             ],
           ),
         ),
+        const SizedBox(height: 10),
+
+        // Movie Ending & Credits Replay Card (Unlocks upon clearing Act V)
+        PixelPanel(
+          color: save.trueEndingUnlocked ? const Color(0xFF28173A) : PixelColors.panelDark,
+          borderColor: save.trueEndingUnlocked ? PixelColors.gold : PixelColors.borderLight,
+          child: Row(
+            children: [
+              Icon(
+                Icons.movie,
+                color: save.trueEndingUnlocked ? PixelColors.gold : PixelColors.textMuted,
+                size: 34,
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      lang == 'id' ? 'MOVIE ENDING & CREDITS' : 'MOVIE ENDING & CREDITS',
+                      style: pixelText(
+                        size: 12,
+                        color: save.trueEndingUnlocked ? PixelColors.gold : PixelColors.textMuted,
+                      ),
+                    ),
+                    const SizedBox(height: 3),
+                    Text(
+                      save.trueEndingUnlocked
+                          ? (lang == 'id'
+                              ? 'Tonton ulang adegan akhir film, daftar pemain & pasca-kredit!'
+                              : 'Replay the cinematic finale, rolling cast credits & stinger!')
+                          : (lang == 'id'
+                              ? 'Tamatkan Act V: Abyssal Rift untuk membuka Movie Ending!'
+                              : 'Clear Act V: Abyssal Rift to unlock the Movie Ending!'),
+                      style: pixelText(size: 10, color: PixelColors.textMuted, weight: FontWeight.w600),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 8),
+              SizedBox(
+                width: 86,
+                child: PixelButton(
+                  label: save.trueEndingUnlocked
+                      ? (lang == 'id' ? 'PUTAR' : 'PLAY')
+                      : (lang == 'id' ? 'KUNCI' : 'LOCKED'),
+                  height: 36,
+                  fontSize: 10,
+                  color: save.trueEndingUnlocked ? PixelColors.goldDark : PixelColors.panelMid,
+                  borderColor: save.trueEndingUnlocked ? PixelColors.gold : PixelColors.borderLight,
+                  onPressed: save.trueEndingUnlocked ? _openMovieEnding : null,
+                ),
+              ),
+            ],
+          ),
+        ),
         const SizedBox(height: 12),
 
         for (final act in kStoryActs) ...[
           Builder(
             builder: (_) {
               final cleared = save.completedActs.contains(act.arenaId);
+              final nmCleared = save.nightmareCompletedActs.contains(act.arenaId);
               final unlocked = save.unlockedArenas.contains(act.arenaId);
               return PixelPanel(
-                borderColor: cleared ? PixelColors.gold : act.accentColor,
+                borderColor: nmCleared
+                    ? PixelColors.violet
+                    : (cleared ? PixelColors.gold : act.accentColor),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
@@ -189,10 +263,17 @@ class _ChronicleScreenState extends State<ChronicleScreen> {
                       children: [
                         Container(
                           padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                          color: cleared ? PixelColors.gold : act.accentColor,
+                          color: nmCleared
+                              ? PixelColors.violet
+                              : (cleared ? PixelColors.gold : act.accentColor),
                           child: Text(
-                            cleared ? '${act.actNumber} ★' : act.actNumber,
-                            style: pixelText(size: 10, color: PixelColors.bgDeep),
+                            nmCleared
+                                ? '${act.actNumber} NM★'
+                                : (cleared ? '${act.actNumber} ★' : act.actNumber),
+                            style: pixelText(
+                              size: 10,
+                              color: nmCleared ? PixelColors.textPrimary : PixelColors.bgDeep,
+                            ),
                           ),
                         ),
                         const SizedBox(width: 8),
@@ -218,7 +299,7 @@ class _ChronicleScreenState extends State<ChronicleScreen> {
                       children: [
                         Expanded(
                           child: PixelButton(
-                            label: lang == 'id' ? 'BRIEFING' : 'BRIEFING',
+                            label: 'BRIEFING',
                             height: 36,
                             fontSize: 10,
                             color: PixelColors.panelMid,
@@ -235,17 +316,25 @@ class _ChronicleScreenState extends State<ChronicleScreen> {
                         Expanded(
                           child: PixelButton(
                             label: cleared
-                                ? (lang == 'id' ? 'EPILOG ★' : 'EPILOGUE ★')
+                                ? (act.arenaId == 'rift'
+                                    ? (lang == 'id' ? 'MOVIE ENDING ★' : 'MOVIE ENDING ★')
+                                    : (lang == 'id' ? 'EPILOG ★' : 'EPILOGUE ★'))
                                 : (lang == 'id' ? 'TERKUNCI' : 'LOCKED'),
                             height: 36,
                             fontSize: 10,
                             color: cleared ? PixelColors.goldDark : PixelColors.panelMid,
                             borderColor: cleared ? PixelColors.gold : PixelColors.borderLight,
                             onPressed: cleared
-                                ? () => _openCutscene(
-                                      act.epilogue,
-                                      lang == 'id' ? 'TUTUP' : 'CLOSE',
-                                    )
+                                ? () {
+                                    if (act.arenaId == 'rift') {
+                                      _openMovieEnding();
+                                    } else {
+                                      _openCutscene(
+                                        act.epilogue,
+                                        lang == 'id' ? 'TUTUP' : 'CLOSE',
+                                      );
+                                    }
+                                  }
                                 : null,
                           ),
                         ),

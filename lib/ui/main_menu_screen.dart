@@ -4,6 +4,7 @@ import '../game/data/heroes_data.dart';
 import '../game/data/story_data.dart';
 import '../game/systems/audio_manager.dart';
 import '../game/systems/save_manager.dart';
+import 'achievements_screen.dart';
 import 'armory_screen.dart';
 import 'chronicle_screen.dart';
 import 'game_screen.dart';
@@ -25,6 +26,7 @@ class _MainMenuScreenState extends State<MainMenuScreen> {
     AudioManager.instance.playSfx('click');
     final save = widget.saveManager;
     final act = actForArena(arena.id);
+    final nightmare = save.effectiveNightmareSelected;
 
     if (!save.seenBriefings.contains(arena.id)) {
       Navigator.of(context).push(
@@ -41,6 +43,7 @@ class _MainMenuScreenState extends State<MainMenuScreen> {
                     saveManager: save,
                     hero: hero,
                     arena: arena,
+                    nightmareMode: nightmare,
                   ),
                 ),
               );
@@ -57,6 +60,7 @@ class _MainMenuScreenState extends State<MainMenuScreen> {
           saveManager: save,
           hero: hero,
           arena: arena,
+          nightmareMode: nightmare,
         ),
       ),
     );
@@ -90,6 +94,8 @@ class _MainMenuScreenState extends State<MainMenuScreen> {
         final arena = arenaById(saveManager.selectedArenaId);
         final act = actForArena(arena.id);
         final lang = saveManager.storyLanguage;
+        final unclaimed = saveManager.unclaimedAchievementCount;
+        final nightmareOn = saveManager.effectiveNightmareSelected;
 
         return Scaffold(
           backgroundColor: PixelColors.bgDeep,
@@ -100,13 +106,13 @@ class _MainMenuScreenState extends State<MainMenuScreen> {
                 top: 0,
                 left: 0,
                 right: 0,
-                height: 310,
+                height: 300,
                 child: ShaderMask(
                   shaderCallback: (bounds) => const LinearGradient(
                     begin: Alignment.topCenter,
                     end: Alignment.bottomCenter,
                     colors: [Colors.white, Colors.transparent],
-                    stops: [0.42, 1.0],
+                    stops: [0.40, 1.0],
                   ).createShader(bounds),
                   blendMode: BlendMode.dstIn,
                   child: Image.asset(
@@ -119,7 +125,7 @@ class _MainMenuScreenState extends State<MainMenuScreen> {
 
               SafeArea(
                 child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
+                  padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
                   child: Column(
                     children: [
                       // Top Bar: Gold + Language (ID/EN) & Audio toggles
@@ -184,8 +190,8 @@ class _MainMenuScreenState extends State<MainMenuScreen> {
 
                       // Emblem & Pixel Title
                       Container(
-                        width: 102,
-                        height: 102,
+                        width: 96,
+                        height: 96,
                         decoration: BoxDecoration(
                           border: Border.all(color: PixelColors.gold, width: 3),
                           boxShadow: const [
@@ -198,12 +204,12 @@ class _MainMenuScreenState extends State<MainMenuScreen> {
                           filterQuality: FilterQuality.none,
                         ),
                       ),
-                      const SizedBox(height: 12),
+                      const SizedBox(height: 10),
                       Text(
                         'EMBERFALL',
                         textAlign: TextAlign.center,
                         style: pixelText(
-                          size: 32,
+                          size: 31,
                           color: PixelColors.gold,
                           letterSpacing: 4.0,
                         ),
@@ -212,18 +218,18 @@ class _MainMenuScreenState extends State<MainMenuScreen> {
                         'PIXEL SURVIVORS',
                         textAlign: TextAlign.center,
                         style: pixelText(
-                          size: 14,
+                          size: 13,
                           color: PixelColors.ember,
-                          letterSpacing: 4.2,
+                          letterSpacing: 4.0,
                         ),
                       ),
-                      const SizedBox(height: 14),
+                      const SizedBox(height: 12),
 
-                      // Active Campaign Act + Loadout Card
+                      // Active Campaign Act + Title + Loadout Card
                       PixelPanel(
                         color: PixelColors.panelDark.withValues(alpha: 0.94),
-                        borderColor: hero.accentColor,
-                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                        borderColor: nightmareOn ? PixelColors.violet : hero.accentColor,
+                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
                         child: Row(
                           children: [
                             PixelSpriteIcon(
@@ -231,26 +237,30 @@ class _MainMenuScreenState extends State<MainMenuScreen> {
                               size: 44,
                               isFourFrameStrip: true,
                             ),
-                            const SizedBox(width: 12),
+                            const SizedBox(width: 11),
                             Expanded(
                               child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
                                   Text(
-                                    '${act.actNumber}: ${act.title.of(lang).toUpperCase()}',
-                                    style: pixelText(size: 11, color: PixelColors.gold),
+                                    '${nightmareOn ? "NIGHTMARE • " : ""}${act.actNumber}: ${act.title.of(lang).toUpperCase()}',
+                                    style: pixelText(
+                                      size: 11,
+                                      color: nightmareOn ? PixelColors.violet : PixelColors.gold,
+                                    ),
                                   ),
-                                  const SizedBox(height: 3),
+                                  const SizedBox(height: 2),
                                   Text(
-                                    '${hero.name.toUpperCase()} • ${arena.name.toUpperCase()}',
+                                    '${hero.name.toUpperCase()} • ${arena.name.toUpperCase()} (${arena.durationMinutes}m)',
                                     style: pixelText(size: 11, color: PixelColors.textPrimary),
                                   ),
-                                  const SizedBox(height: 3),
+                                  const SizedBox(height: 2),
                                   Text(
-                                    'ACTS: ${saveManager.completedActs.length}/3  •  BEST: ${formatTime(saveManager.bestSurvivalSeconds.toDouble())}  •  KILLS: ${saveManager.totalKills}',
+                                    'ACTS: ${saveManager.completedActs.length}/5  •  TITLE: ${saveManager.currentPlayerTitle(lang).toUpperCase()}',
+                                    overflow: TextOverflow.ellipsis,
                                     style: pixelText(
                                       size: 9,
-                                      color: PixelColors.textMuted,
+                                      color: PixelColors.cyan,
                                       weight: FontWeight.w600,
                                     ),
                                   ),
@@ -261,28 +271,28 @@ class _MainMenuScreenState extends State<MainMenuScreen> {
                         ),
                       ),
 
-                      const SizedBox(height: 14),
+                      const SizedBox(height: 12),
 
                       // Primary Campaign Play CTA
                       PixelButton(
-                        label: 'START SURVIVAL RUN',
+                        label: nightmareOn ? 'START NIGHTMARE RUN' : 'START SURVIVAL RUN',
                         icon: Icons.play_arrow,
-                        height: 54,
-                        fontSize: 16,
-                        color: PixelColors.ember,
+                        height: 52,
+                        fontSize: 15,
+                        color: nightmareOn ? PixelColors.violet : PixelColors.ember,
                         borderColor: PixelColors.gold,
                         onPressed: () => _launchRunWithOptionalBriefing(hero, arena),
                       ),
-                      const SizedBox(height: 10),
+                      const SizedBox(height: 9),
 
-                      // Secondary Row: Heroes & Arenas | Armory
+                      // Row 2: Heroes & Arenas | Armory
                       Row(
                         children: [
                           Expanded(
                             child: PixelButton(
-                              label: 'HEROES & ARENAS',
+                              label: 'HEROES & ACTS',
                               icon: Icons.shield,
-                              height: 46,
+                              height: 44,
                               fontSize: 11,
                               color: PixelColors.panelMid,
                               borderColor: PixelColors.cyan,
@@ -296,12 +306,12 @@ class _MainMenuScreenState extends State<MainMenuScreen> {
                               },
                             ),
                           ),
-                          const SizedBox(width: 10),
+                          const SizedBox(width: 9),
                           Expanded(
                             child: PixelButton(
                               label: 'ARMORY',
                               icon: Icons.upgrade,
-                              height: 46,
+                              height: 44,
                               fontSize: 11,
                               color: PixelColors.panelMid,
                               borderColor: PixelColors.gold,
@@ -317,18 +327,18 @@ class _MainMenuScreenState extends State<MainMenuScreen> {
                           ),
                         ],
                       ),
-                      const SizedBox(height: 10),
+                      const SizedBox(height: 9),
 
-                      // Story Row: Chronicle Codex | Prologue Story
+                      // Row 3: Chronicle Codex | Quests & Feats | Prologue
                       Row(
                         children: [
                           Expanded(
-                            flex: 3,
+                            flex: 4,
                             child: PixelButton(
-                              label: lang == 'id' ? 'CHRONICLE & LORE' : 'CHRONICLE CODEX',
+                              label: lang == 'id' ? 'KRONIK' : 'CHRONICLE',
                               icon: Icons.menu_book,
-                              height: 44,
-                              fontSize: 11,
+                              height: 42,
+                              fontSize: 10,
                               color: const Color(0xFF23173B),
                               borderColor: PixelColors.violet,
                               onPressed: () {
@@ -341,16 +351,39 @@ class _MainMenuScreenState extends State<MainMenuScreen> {
                               },
                             ),
                           ),
-                          const SizedBox(width: 10),
+                          const SizedBox(width: 7),
                           Expanded(
-                            flex: 2,
+                            flex: 4,
+                            child: PixelButton(
+                              label: unclaimed > 0
+                                  ? '${lang == 'id' ? 'MISI' : 'QUESTS'} ($unclaimed)'
+                                  : (lang == 'id' ? 'MISI 15' : 'QUESTS'),
+                              icon: Icons.emoji_events,
+                              height: 42,
+                              fontSize: 10,
+                              color: unclaimed > 0
+                                  ? PixelColors.goldDark
+                                  : const Color(0xFF1D243B),
+                              borderColor: unclaimed > 0 ? PixelColors.gold : PixelColors.emerald,
+                              onPressed: () {
+                                AudioManager.instance.playSfx('click');
+                                Navigator.of(context).push(
+                                  MaterialPageRoute(
+                                    builder: (_) => AchievementsScreen(saveManager: saveManager),
+                                  ),
+                                );
+                              },
+                            ),
+                          ),
+                          const SizedBox(width: 7),
+                          Expanded(
+                            flex: 3,
                             child: PixelButton(
                               label: !saveManager.prologueSeen
-                                  ? (lang == 'id' ? 'PROLOG ★' : 'STORY ★')
-                                  : (lang == 'id' ? 'PROLOG' : 'PROLOGUE'),
-                              icon: Icons.auto_stories,
-                              height: 44,
-                              fontSize: 11,
+                                  ? 'PROLOG ★'
+                                  : 'PROLOG',
+                              height: 42,
+                              fontSize: 10,
                               color: !saveManager.prologueSeen
                                   ? PixelColors.goldDark
                                   : PixelColors.panelDark,
@@ -361,9 +394,9 @@ class _MainMenuScreenState extends State<MainMenuScreen> {
                         ],
                       ),
 
-                      const SizedBox(height: 12),
+                      const SizedBox(height: 10),
                       Text(
-                        'v1.1.0 • 3-ACT STORY CAMPAIGN • 100% OFFLINE',
+                        'v1.2.0 • 5 ACTS • NIGHTMARE • MOVIE ENDING',
                         style: pixelText(
                           size: 9,
                           color: PixelColors.textMuted,

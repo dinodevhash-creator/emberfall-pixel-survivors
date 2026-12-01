@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import '../data/achievements_data.dart';
 
 enum MetaUpgradeId {
   maxHp,
@@ -87,6 +88,7 @@ class SaveManager extends ChangeNotifier {
   int gold = 0;
   String selectedHeroId = 'kael';
   String selectedArenaId = 'crypt';
+  bool selectedNightmare = false;
   Set<String> unlockedHeroes = {'kael'};
   Set<String> unlockedArenas = {'crypt'};
   Map<MetaUpgradeId, int> metaRanks = {
@@ -96,12 +98,15 @@ class SaveManager extends ChangeNotifier {
   bool bgmEnabled = true;
   bool sfxEnabled = true;
 
-  // Story & Chronicle state
+  // Story, Chronicle, Nightmare & Achievements state
   String storyLanguage = 'id'; // 'id' or 'en'
   bool prologueSeen = false;
   Set<String> seenBriefings = {};
   Set<String> completedActs = {};
+  Set<String> nightmareCompletedActs = {};
   Set<String> discoveredEnemies = {};
+  Set<String> unlockedEvolutions = {};
+  Set<String> claimedAchievements = {};
 
   // Lifetime stats
   int bestSurvivalSeconds = 0;
@@ -120,6 +125,7 @@ class SaveManager extends ChangeNotifier {
     gold = p.getInt('gold') ?? 0;
     selectedHeroId = p.getString('selectedHeroId') ?? 'kael';
     selectedArenaId = p.getString('selectedArenaId') ?? 'crypt';
+    selectedNightmare = p.getBool('selectedNightmare') ?? false;
     unlockedHeroes = (p.getStringList('unlockedHeroes') ?? ['kael']).toSet();
     unlockedArenas = (p.getStringList('unlockedArenas') ?? ['crypt']).toSet();
     for (final id in MetaUpgradeId.values) {
@@ -132,7 +138,10 @@ class SaveManager extends ChangeNotifier {
     prologueSeen = p.getBool('prologueSeen') ?? false;
     seenBriefings = (p.getStringList('seenBriefings') ?? []).toSet();
     completedActs = (p.getStringList('completedActs') ?? []).toSet();
+    nightmareCompletedActs = (p.getStringList('nightmareCompletedActs') ?? []).toSet();
     discoveredEnemies = (p.getStringList('discoveredEnemies') ?? []).toSet();
+    unlockedEvolutions = (p.getStringList('unlockedEvolutions') ?? []).toSet();
+    claimedAchievements = (p.getStringList('claimedAchievements') ?? []).toSet();
 
     bestSurvivalSeconds = p.getInt('bestSurvivalSeconds') ?? 0;
     totalKills = p.getInt('totalKills') ?? 0;
@@ -147,6 +156,7 @@ class SaveManager extends ChangeNotifier {
     await p.setInt('gold', gold);
     await p.setString('selectedHeroId', selectedHeroId);
     await p.setString('selectedArenaId', selectedArenaId);
+    await p.setBool('selectedNightmare', selectedNightmare);
     await p.setStringList('unlockedHeroes', unlockedHeroes.toList());
     await p.setStringList('unlockedArenas', unlockedArenas.toList());
     for (final entry in metaRanks.entries) {
@@ -159,7 +169,10 @@ class SaveManager extends ChangeNotifier {
     await p.setBool('prologueSeen', prologueSeen);
     await p.setStringList('seenBriefings', seenBriefings.toList());
     await p.setStringList('completedActs', completedActs.toList());
+    await p.setStringList('nightmareCompletedActs', nightmareCompletedActs.toList());
     await p.setStringList('discoveredEnemies', discoveredEnemies.toList());
+    await p.setStringList('unlockedEvolutions', unlockedEvolutions.toList());
+    await p.setStringList('claimedAchievements', claimedAchievements.toList());
 
     await p.setInt('bestSurvivalSeconds', bestSurvivalSeconds);
     await p.setInt('totalKills', totalKills);
@@ -176,6 +189,50 @@ class SaveManager extends ChangeNotifier {
   double get bonusGoldMult => 1.0 + rankOf(MetaUpgradeId.goldGreed) * 0.15;
   int get bonusRevives => rankOf(MetaUpgradeId.revival);
 
+  bool get trueEndingUnlocked => completedActs.contains('rift');
+
+  bool isNightmareUnlocked(String arenaId) => completedActs.contains(arenaId);
+
+  bool get effectiveNightmareSelected =>
+      selectedNightmare && isNightmareUnlocked(selectedArenaId);
+
+  int get unclaimedAchievementCount {
+    int count = 0;
+    for (final a in kAchievements) {
+      if (a.isCompleted(this) && !claimedAchievements.contains(a.id)) {
+        count += 1;
+      }
+    }
+    return count;
+  }
+
+  String currentPlayerTitle(String lang) {
+    for (final a in kAchievements.reversed) {
+      if (claimedAchievements.contains(a.id)) {
+        return a.rewardTitle.of(lang);
+      }
+    }
+    return lang == 'en' ? 'Novice Survivor' : 'Penyintas Baru';
+  }
+
+  Future<bool> claimAchievement(AchievementDef def) async {
+    if (claimedAchievements.contains(def.id) || !def.isCompleted(this)) {
+      return false;
+    }
+    claimedAchievements.add(def.id);
+    gold += def.goldReward;
+    notifyListeners();
+    await _persist();
+    return true;
+  }
+
+  Future<void> setSelectedNightmare(bool value) async {
+    if (value && !isNightmareUnlocked(selectedArenaId)) return;
+    selectedNightmare = value;
+    notifyListeners();
+    await _persist();
+  }
+
   Future<void> setStoryLanguage(String lang) async {
     if (lang != 'id' && lang != 'en') return;
     storyLanguage = lang;
@@ -186,30 +243,44 @@ class SaveManager extends ChangeNotifier {
   Future<void> markPrologueSeen() async {
     if (prologueSeen) return;
     prologueSeen = true;
-    await _persist();
     notifyListeners();
+    await _persist();
   }
 
   Future<void> markBriefingSeen(String arenaId) async {
     if (seenBriefings.contains(arenaId)) return;
     seenBriefings.add(arenaId);
-    await _persist();
     notifyListeners();
+    await _persist();
   }
 
   Future<void> markActCompleted(String arenaId) async {
     if (completedActs.contains(arenaId)) return;
     completedActs.add(arenaId);
-    await _persist();
     notifyListeners();
+    await _persist();
+  }
+
+  Future<void> markNightmareActCompleted(String arenaId) async {
+    if (nightmareCompletedActs.contains(arenaId)) return;
+    nightmareCompletedActs.add(arenaId);
+    notifyListeners();
+    await _persist();
+  }
+
+  Future<void> recordUnlockedEvolution(String weaponIdName) async {
+    if (unlockedEvolutions.contains(weaponIdName)) return;
+    unlockedEvolutions.add(weaponIdName);
+    notifyListeners();
+    await _persist();
   }
 
   Future<void> recordDiscoveredEnemies(Iterable<String> enemyKindNames) async {
     final before = discoveredEnemies.length;
     discoveredEnemies.addAll(enemyKindNames);
     if (discoveredEnemies.length != before) {
-      await _persist();
       notifyListeners();
+      await _persist();
     }
   }
 
@@ -220,8 +291,8 @@ class SaveManager extends ChangeNotifier {
     if (gold < cost) return false;
     gold -= cost;
     metaRanks[def.id] = rank + 1;
-    await _persist();
     notifyListeners();
+    await _persist();
     return true;
   }
 
@@ -231,16 +302,16 @@ class SaveManager extends ChangeNotifier {
     gold -= cost;
     unlockedHeroes.add(heroId);
     selectedHeroId = heroId;
-    await _persist();
     notifyListeners();
+    await _persist();
     return true;
   }
 
   Future<void> selectHero(String heroId) async {
     if (!unlockedHeroes.contains(heroId)) return;
     selectedHeroId = heroId;
-    await _persist();
     notifyListeners();
+    await _persist();
   }
 
   Future<bool> unlockArena(String arenaId, int cost) async {
@@ -249,28 +320,30 @@ class SaveManager extends ChangeNotifier {
     gold -= cost;
     unlockedArenas.add(arenaId);
     selectedArenaId = arenaId;
-    await _persist();
+    if (!isNightmareUnlocked(arenaId)) selectedNightmare = false;
     notifyListeners();
+    await _persist();
     return true;
   }
 
   Future<void> selectArena(String arenaId) async {
     if (!unlockedArenas.contains(arenaId)) return;
     selectedArenaId = arenaId;
-    await _persist();
+    if (!isNightmareUnlocked(arenaId)) selectedNightmare = false;
     notifyListeners();
+    await _persist();
   }
 
   Future<void> setBgmEnabled(bool value) async {
     bgmEnabled = value;
-    await _persist();
     notifyListeners();
+    await _persist();
   }
 
   Future<void> setSfxEnabled(bool value) async {
     sfxEnabled = value;
-    await _persist();
     notifyListeners();
+    await _persist();
   }
 
   Future<void> recordRunResult({
@@ -291,7 +364,7 @@ class SaveManager extends ChangeNotifier {
     if (victory) {
       victories += 1;
     }
-    await _persist();
     notifyListeners();
+    await _persist();
   }
 }

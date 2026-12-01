@@ -59,6 +59,7 @@ class EmberfallGame extends FlameGame with KeyboardEvents {
   final SaveManager saveManager;
   final HeroDef hero;
   final ArenaDef arena;
+  final bool nightmareMode;
   final VoidCallback onExitToMenu;
 
   late PlayerBuild build;
@@ -121,12 +122,14 @@ class EmberfallGame extends FlameGame with KeyboardEvents {
   );
 
   WeaponId get orbitalWeaponId => WeaponId.orbitalRunes;
+  double get _nightmareGoldMult => nightmareMode ? 2.0 : 1.0;
 
   EmberfallGame({
     required this.saveManager,
     required this.hero,
     required this.arena,
     required this.onExitToMenu,
+    this.nightmareMode = false,
   });
 
   Vector2 get moveInput {
@@ -180,6 +183,8 @@ class EmberfallGame extends FlameGame with KeyboardEvents {
       'enemy_golem.png',
       'enemy_miniboss.png',
       'enemy_boss.png',
+      'enemy_glacial_boss.png',
+      'enemy_ascended_boss.png',
       'xp_gem_small.png',
       'xp_gem_medium.png',
       'xp_gem_large.png',
@@ -201,7 +206,12 @@ class EmberfallGame extends FlameGame with KeyboardEvents {
       metaDamageBonus: saveManager.bonusDamageMult,
       metaSpeedBonus: saveManager.bonusSpeedMult,
     );
-    waveDirector = WaveDirector(arenaDifficulty: arena.difficultyMultiplier);
+    waveDirector = WaveDirector(
+      arenaDifficulty: arena.difficultyMultiplier,
+      targetDurationSeconds: arena.durationSeconds,
+      finalBossKind: arena.finalBossKind,
+      nightmareMode: nightmareMode,
+    );
     hp = build.maxHp;
     remainingRevives = saveManager.bonusRevives;
 
@@ -216,11 +226,14 @@ class EmberfallGame extends FlameGame with KeyboardEvents {
     camera.viewfinder.position = _camPos.clone();
 
     // Immediate opening skirmish wave for snappy first-second action
-    for (int i = 0; i < 4; i++) {
-      _spawnEnemy(i.isEven ? EnemyKind.slime : EnemyKind.bat, arena.difficultyMultiplier);
+    final initScale = arena.difficultyMultiplier * (nightmareMode ? 1.5 : 1.0);
+    for (int i = 0; i < (nightmareMode ? 6 : 4); i++) {
+      _spawnEnemy(i.isEven ? EnemyKind.slime : EnemyKind.bat, initScale);
     }
 
-    showBanner('SURVIVE 05:00 — ${arena.name.toUpperCase()}', duration: 2.8);
+    final mins = arena.durationMinutes.toString().padLeft(2, '0');
+    final modePrefix = nightmareMode ? 'NIGHTMARE • ' : '';
+    showBanner('${modePrefix}SURVIVE $mins:00 — ${arena.name.toUpperCase()}', duration: 2.8);
     showDialogue(
       buildRunStartCue(
         heroId: hero.id,
@@ -229,6 +242,7 @@ class EmberfallGame extends FlameGame with KeyboardEvents {
         heroColor: hero.accentColor,
         arenaId: arena.id,
         lang: saveManager.storyLanguage,
+        nightmare: nightmareMode,
       ),
       duration: 4.2,
     );
@@ -365,10 +379,11 @@ class EmberfallGame extends FlameGame with KeyboardEvents {
       _spawnEnemy(milestone, plan.hpScale);
       AudioManager.instance.playSfx('boss_warn', volume: 0.6, throttleMs: 500);
       triggerShake(7.0, 0.45);
-      if (milestone == EnemyKind.finalBoss) {
-        showBanner('CRIMSON DREADLORD AWAKENS!', duration: 3.5);
+      final def = kEnemies[milestone]!;
+      if (def.isBoss) {
+        showBanner('${def.name.toUpperCase()} AWAKENS!', duration: 3.5);
         showDialogue(
-          buildFinalBossCue(lang: saveManager.storyLanguage),
+          buildFinalBossCue(bossKind: milestone, lang: saveManager.storyLanguage),
           duration: 5.0,
         );
       } else {
@@ -687,7 +702,11 @@ class EmberfallGame extends FlameGame with KeyboardEvents {
 
   void onEnemyKilled(EnemyComponent enemy) {
     kills += 1;
-    _sessionDiscoveredEnemies.add(enemy.def.kind.name);
+    final kindName = enemy.def.kind.name;
+    _sessionDiscoveredEnemies.add(kindName);
+    if (!saveManager.discoveredEnemies.contains(kindName)) {
+      saveManager.recordDiscoveredEnemies([kindName]);
+    }
     world.add(
       PixelParticleBurst(
         position: enemy.position.clone(),
@@ -760,7 +779,11 @@ class EmberfallGame extends FlameGame with KeyboardEvents {
         AudioManager.instance.playSfx('xp', volume: 0.25, throttleMs: 65);
         grantXp(pickup.value * saveManager.bonusXpMult);
       case PickupKind.gold:
-        final amount = (pickup.value * saveManager.bonusGoldMult * arena.goldMultiplier).round();
+        final amount = (pickup.value *
+                saveManager.bonusGoldMult *
+                arena.goldMultiplier *
+                _nightmareGoldMult)
+            .round();
         runGold += max(1, amount);
         AudioManager.instance.playSfx('coin', volume: 0.30, throttleMs: 75);
         world.add(
@@ -837,6 +860,9 @@ class EmberfallGame extends FlameGame with KeyboardEvents {
       hp = min(build.maxHp, hp + heal);
     }
     if (option.kind == UpgradeOptionKind.evolution) {
+      if (option.weaponId != null) {
+        saveManager.recordUnlockedEvolution(option.weaponId!.name);
+      }
       showBanner('EVOLVED: ${option.title.toUpperCase()}!', duration: 2.6);
       showDialogue(
         buildEvolutionCue(
@@ -868,11 +894,14 @@ class EmberfallGame extends FlameGame with KeyboardEvents {
     for (int i = 0; i < count; i++) {
       final pick = build.generateChoices(_rng, count: 1).first;
       final heal = build.applyUpgrade(pick);
+      if (pick.kind == UpgradeOptionKind.evolution && pick.weaponId != null) {
+        saveManager.recordUnlockedEvolution(pick.weaponId!.name);
+      }
       if (pick.kind == UpgradeOptionKind.healGold) runGold += 25;
       if (heal > 0) hp = min(build.maxHp, hp + heal);
       chestRewards.add(pick);
     }
-    runGold += 35;
+    runGold += (35 * _nightmareGoldMult).round();
     pauseEngine();
     overlays.add('chest');
     _syncHud();
@@ -924,7 +953,7 @@ class EmberfallGame extends FlameGame with KeyboardEvents {
 
   void _triggerVictory() {
     AudioManager.instance.playSfx('victory', volume: 0.55);
-    runGold += (120 * arena.goldMultiplier).round();
+    runGold += (120 * arena.goldMultiplier * _nightmareGoldMult).round();
     persistRunProgress(victory: true);
     pauseEngine();
     overlays.add('result');
@@ -974,6 +1003,9 @@ class EmberfallGame extends FlameGame with KeyboardEvents {
     }
     if (recordVictory) {
       saveManager.markActCompleted(arena.id);
+      if (nightmareMode) {
+        saveManager.markNightmareActCompleted(arena.id);
+      }
     }
   }
 

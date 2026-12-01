@@ -98,8 +98,8 @@ const List<StorySlide> kPrologueSlides = [
     speaker: 'MALAKOR',
     speakerTitle: LText(id: 'CRIMSON DREADLORD', en: 'CRIMSON DREADLORD'),
     body: LText(
-      id: 'Dari abu bara yang padam, pasukan mayat hidup dan monster kegelapan bangkit menelan kerajaan. Tiga serpihan suci Eternal Ember tersebar ke wilayah terkutuk dan dijaga para jenderal kegelapan.',
-      en: 'From the dying embers rose legions of the undead and shadow beasts. Three sacred shards of the Eternal Ember scattered across cursed lands, guarded by Malakor’s dread wardens.',
+      id: 'Dari abu bara yang padam, pasukan mayat hidup dan monster kegelapan bangkit menelan kerajaan. Lima serpihan suci Eternal Ember tersebar ke lima wilayah terkutuk hingga celah Abyssal Rift.',
+      en: 'From the dying embers rose legions of undead and shadow beasts. Five sacred shards of the Eternal Ember scattered across five cursed realms all the way to the Abyssal Rift.',
     ),
     portraitAsset: 'enemy_boss.png',
     isFourFrameStrip: true,
@@ -110,8 +110,8 @@ const List<StorySlide> kPrologueSlides = [
     speaker: 'KAEL',
     speakerTitle: LText(id: 'PENYINTAS TERAKHIR', en: 'THE LAST SHARDBEARERS'),
     body: LText(
-      id: 'Kini hanya tiga pewaris bara tersisa—Kael, Lyra, dan Vex. Bertahanlah melewati malam terkutuk, bangkitkan evolusi Relic kuno, dan rebut kembali cahaya Valen!',
-      en: 'Now only three shardbearers remain—Kael, Lyra, and Vex. Survive the cursed night, awaken ancient Relic evolutions, and reclaim the light of Valen!',
+      id: 'Kini hanya tiga pewaris bara tersisa—Kael, Lyra, dan Vex. Tembus 5 babak kegelapan, bangkitkan evolusi Relic kuno, dan rebut kembali cahaya Valen!',
+      en: 'Now only three shardbearers remain—Kael, Lyra, and Vex. Conquer all 5 dark acts, awaken ancient Relic evolutions, and reclaim the dawn of Valen!',
     ),
     portraitAsset: 'hero_kael.png',
     isFourFrameStrip: true,
@@ -120,7 +120,7 @@ const List<StorySlide> kPrologueSlides = [
   ),
 ];
 
-// ---------------- 3-ACT CAMPAIGN ----------------
+// ---------------- 5-ACT CAMPAIGN ----------------
 
 const List<StoryActDef> kStoryActs = [
   StoryActDef(
@@ -128,8 +128,8 @@ const List<StoryActDef> kStoryActs = [
     actNumber: 'ACT I',
     title: LText(id: 'Penjaga yang Gugur', en: 'The Fallen Watch'),
     summary: LText(
-      id: 'Masuki Ashen Crypt untuk merebut Serpihan Pertama dari cengkeraman Bone Warden dan bayangan Malakor.',
-      en: 'Descend into the Ashen Crypt to reclaim the First Shard from the Bone Warden and Malakor’s vanguard.',
+      id: 'Masuki Ashen Crypt (5m) untuk merebut Serpihan Pertama dari cengkeraman Bone Warden dan bayangan Malakor.',
+      en: 'Descend into Ashen Crypt (5m) to reclaim the First Shard from the Bone Warden and Malakor’s vanguard.',
     ),
     accentColor: Color(0xFFF67E24),
     briefing: [
@@ -161,8 +161,8 @@ const List<StoryActDef> kStoryActs = [
         speaker: 'ACT I COMPLETE',
         speakerTitle: LText(id: 'SERPIHAN PERTAMA DIRAIH', en: 'FIRST SHARD RECLAIMED'),
         body: LText(
-          id: 'Dengan tumbangnya bayangan Dreadlord di Ashen Crypt, Serpihan Pertama kembali bersinar hangat. Jejak asap gelap mengarah jauh ke utara—menuju Cursed Forest.',
-          en: 'With the Dreadlord’s vanguard vanquished in Ashen Crypt, the First Shard blazes anew. A trail of dark ash leads north—into the Cursed Forest.',
+          id: 'Bayangan Dreadlord di Ashen Crypt telah tumbang! Serpihan Pertama kembali bersinar hangat, dan jejak asap gelap mengarah ke utara menuju Cursed Forest.',
+          en: 'The Dreadlord’s vanguard in Ashen Crypt has fallen! The First Shard blazes anew, revealing a trail of ash north into the Cursed Forest.',
         ),
         portraitAsset: 'logo_emblem.png',
         accentColor: Color(0xFFFFD444),
@@ -175,8 +175,8 @@ const List<StoryActDef> kStoryActs = [
     actNumber: 'ACT II',
     title: LText(id: 'Bisikan Kabut Es', en: 'Whispers of Frost & Thorns'),
     summary: LText(
-      id: 'Tembus Cursed Forest yang dipenuhi kawanan cepat untuk membebaskan Serpihan Kedua dari kutukan.',
-      en: 'Cut through the swift swarms of the Cursed Forest to break the curse sealing the Second Shard.',
+      id: 'Tembus Cursed Forest (5m) yang dipenuhi kawanan cepat untuk membebaskan Serpihan Kedua dari kutukan.',
+      en: 'Cut through the swift swarms of Cursed Forest (5m) to break the curse sealing the Second Shard.',
     ),
     accentColor: Color(0xFF44C454),
     briefing: [
@@ -184,7 +184,7 @@ const List<StoryActDef> kStoryActs = [
         speaker: 'LYRA',
         speakerTitle: LText(id: 'ACT II • CURSED FOREST', en: 'ACT II • CURSED FOREST'),
         body: LText(
-          id: 'Dulu hutan ini adalah tempat perlindunganku sebelum kabut Malakor membekukan akarnya. Monster di sini jauh lebih cepat—jangan pernah berhenti bergerak!',
+          id: 'Dulu hutan ini tempat perlindunganku sebelum kabut Malakor membekukan akarnya. Monster di sini jauh lebih cepat—jangan pernah berhenti bergerak!',
           en: 'This forest was once my sanctuary before Malakor’s mist poisoned its roots. The swarms here move fast—never stop moving!',
         ),
         portraitAsset: 'hero_lyra.png',
@@ -197,8 +197,8 @@ const List<StoryActDef> kStoryActs = [
         speaker: 'ACT II COMPLETE',
         speakerTitle: LText(id: 'GERBANG CITADEL TERBUKA', en: 'THE CITADEL GATE OPENS'),
         body: LText(
-          id: 'Kabut beracun terbelah dan Serpihan Kedua menyatu dengan Relic-mu. Di cakrawala merah menyala, menara Obsidian Citadel berdiri menantang—sarang sejati Malakor.',
-          en: 'The poisoned mist parts as the Second Shard resonates with your Relics. On the crimson horizon looms the Obsidian Citadel—Malakor’s true seat of power.',
+          id: 'Kabut beracun terbelah dan Serpihan Kedua menyatu dengan Relic-mu. Di cakrawala merah menyala, benteng Obsidian Citadel menanti.',
+          en: 'The poisoned mist parts as the Second Shard resonates with your Relics. On the crimson horizon looms the Obsidian Citadel.',
         ),
         portraitAsset: 'hero_lyra.png',
         isFourFrameStrip: true,
@@ -212,8 +212,8 @@ const List<StoryActDef> kStoryActs = [
     actNumber: 'ACT III',
     title: LText(id: 'Takhta Crimson Dreadlord', en: 'Throne of the Dreadlord'),
     summary: LText(
-      id: 'Pertarungan penentuan di Obsidian Citadel melawan Malakor demi menyalakan kembali Eternal Ember.',
-      en: 'The final reckoning inside Obsidian Citadel against Malakor to rekindle the Eternal Ember.',
+      id: 'Serbu Obsidian Citadel (5m) untuk menumbangkan wujud fisik Crimson Dreadlord dan merebut Serpihan Ketiga.',
+      en: 'Storm Obsidian Citadel (5m) to shatter the Crimson Dreadlord’s mortal vessel and claim the Third Shard.',
     ),
     accentColor: Color(0xFFDA3038),
     briefing: [
@@ -221,8 +221,8 @@ const List<StoryActDef> kStoryActs = [
         speaker: 'VEX',
         speakerTitle: LText(id: 'ACT III • OBSIDIAN CITADEL', en: 'ACT III • OBSIDIAN CITADEL'),
         body: LText(
-          id: 'Langit di atas Citadel retak oleh petir merah. Semua yang kita perjuangkan bermuara di sini. Bangkitkan evolusi senjatamu dan akhiri zaman Emberfall!',
-          en: 'The sky above the Citadel cracks with crimson thunder. Everything we fought for ends here. Awaken your evolved weapons and end the age of Emberfall!',
+          id: 'Langit di atas Citadel retak oleh petir merah. Bangkitkan evolusi senjatamu—kita harus mematahkan kekuasaan Malakor di benteng ini!',
+          en: 'The sky above the Citadel cracks with crimson thunder. Awaken your evolved weapons—we break Malakor’s reign inside this fortress!',
         ),
         portraitAsset: 'hero_vex.png',
         isFourFrameStrip: true,
@@ -242,22 +242,130 @@ const List<StoryActDef> kStoryActs = [
     ],
     epilogue: [
       StorySlide(
-        speaker: 'TRUE ENDING',
-        speakerTitle: LText(id: 'FAJAR BARU VALEN', en: 'A NEW DAWN FOR VALEN'),
+        speaker: 'ACT III COMPLETE',
+        speakerTitle: LText(id: 'RAHASIA BEKU TERUNGKAP', en: 'A FROZEN SECRET REVEALED'),
         body: LText(
-          id: 'Pedang Malakor hancur berkeping-keping. Ketiga Serpihan menyatu di langit Obsidian Citadel, memadamkan hujan abu dan menyalakan kembali Eternal Ember untuk pertama kalinya dalam seratus tahun.',
-          en: 'Malakor’s greatsword shatters into dust. All three Shards unite above Obsidian Citadel, banishing the ash rain and rekindling the Eternal Ember for the first time in a century.',
+          id: 'Tubuh baja Malakor hancur—namun jiwanya kabur menembus gerbang es menuju utara! Dua serpihan terakhir masih terperangkap di Frozen Sanctum dan Abyssal Rift.',
+          en: 'Malakor’s armored vessel shatters—yet his spirit flees north through a glacial gate! Two final shards remain trapped in the Frozen Sanctum and Abyssal Rift.',
+        ),
+        portraitAsset: 'enemy_glacial_boss.png',
+        isFourFrameStrip: true,
+        accentColor: Color(0xFF56C8F0),
+        showBackdrop: true,
+      ),
+    ],
+  ),
+  StoryActDef(
+    arenaId: 'sanctum',
+    actNumber: 'ACT IV',
+    title: LText(id: 'Kuil Es Abadi', en: 'The Frozen Sanctum'),
+    summary: LText(
+      id: 'Bertahan 7 menit di Frozen Sanctum dan kalahkan Glacial Sovereign untuk merebut Serpihan Keempat.',
+      en: 'Survive 7 minutes in the Frozen Sanctum and vanquish the Glacial Sovereign for the Fourth Shard.',
+    ),
+    accentColor: Color(0xFF56C8F0),
+    briefing: [
+      StorySlide(
+        speaker: 'LYRA',
+        speakerTitle: LText(id: 'ACT IV • FROZEN SANCTUM', en: 'ACT IV • FROZEN SANCTUM'),
+        body: LText(
+          id: 'Hawa dingin di kuil kristal ini sanggup membekukan api sekalipun. Glacial Sovereign menjaga segel menuju Abyssal Rift—kita harus bertahan 7 menit penuh!',
+          en: 'The chill inside this crystal temple freezes even fire. The Glacial Sovereign guards the seal to the Abyssal Rift—hold out for 7 full minutes!',
+        ),
+        portraitAsset: 'hero_lyra.png',
+        isFourFrameStrip: true,
+        accentColor: Color(0xFF56C8F0),
+      ),
+      StorySlide(
+        speaker: 'GLACIAL SOVEREIGN',
+        speakerTitle: LText(id: 'PENGUASA KUIL ES', en: 'WARDEN OF ETERNAL FROST'),
+        body: LText(
+          id: '“Api hanya membawa kehancuran. Di dalam es abadi, tidak ada lagi rasa sakit... membekulah bersama kami!”',
+          en: '“Flame brings only ruin. Within eternal frost, all suffering ends... freeze alongside us!”',
+        ),
+        portraitAsset: 'enemy_glacial_boss.png',
+        isFourFrameStrip: true,
+        accentColor: Color(0xFF9EECFF),
+      ),
+    ],
+    epilogue: [
+      StorySlide(
+        speaker: 'ACT IV COMPLETE',
+        speakerTitle: LText(id: 'SEGEL ABYSSAL TERBUKA', en: 'THE ABYSSAL SEAL BREAKS'),
+        body: LText(
+          id: 'Mahkota es Glacial Sovereign retak dan Serpihan Keempat menyala terang di tanganmu. Di hadapanmu kini menganga retakan ungu langit: Abyssal Rift—pertarungan terakhir!',
+          en: 'The Glacial Sovereign’s ice crown shatters as the Fourth Shard ignites in your grasp. Before you yawns a cosmic violet tear: the Abyssal Rift—the final battle awaits!',
+        ),
+        portraitAsset: 'enemy_ascended_boss.png',
+        isFourFrameStrip: true,
+        accentColor: Color(0xFFE060E0),
+        showBackdrop: true,
+      ),
+    ],
+  ),
+  StoryActDef(
+    arenaId: 'rift',
+    actNumber: 'ACT V',
+    title: LText(id: 'Celah Kehampaan', en: 'The Abyssal Rift'),
+    summary: LText(
+      id: 'Babak Final (8m)! Hadapi Malakor Ascended di jantung Abyssal Rift untuk membuka Movie Ending & Credits!',
+      en: 'Grand Finale (8m)! Confront Malakor Ascended at the heart of Abyssal Rift to unlock the Movie Ending & Credits!',
+    ),
+    accentColor: Color(0xFFE060E0),
+    briefing: [
+      StorySlide(
+        speaker: 'KAEL',
+        speakerTitle: LText(id: 'ACT V • BABAK FINAL', en: 'ACT V • GRAND FINALE'),
+        body: LText(
+          id: 'Empat serpihan telah bersatu, dan serpihan terakhir berdenyut di dada Malakor Ascended. Delapan menit menuju fajar Valen—semuanya berakhir di sini!',
+          en: 'Four shards burn as one, and the fifth pulses inside Malakor Ascended. Eight minutes until the dawn of Valen—everything ends right here!',
+        ),
+        portraitAsset: 'hero_kael.png',
+        isFourFrameStrip: true,
+        accentColor: Color(0xFFFFD444),
+      ),
+      StorySlide(
+        speaker: 'MALAKOR ASCENDED',
+        speakerTitle: LText(id: 'DEWA KEHAMPAAN', en: 'ASCENDED VOID LORD'),
+        body: LText(
+          id: '“Aku telah melampaui daging dan api! Jadilah saksi akhir dunia Valen di dalam Abyssal Rift!”',
+          en: '“I have transcended flesh and flame alike! Witness the end of Valen within the Abyssal Rift!”',
+        ),
+        portraitAsset: 'enemy_ascended_boss.png',
+        isFourFrameStrip: true,
+        accentColor: Color(0xFFE060E0),
+      ),
+    ],
+    epilogue: [
+      StorySlide(
+        speaker: 'FINAL SCENE I',
+        speakerTitle: LText(id: 'RUNTUHNYA MALAKOR ASCENDED', en: 'THE FALL OF MALAKOR ASCENDED'),
+        body: LText(
+          id: 'Pedang astral Malakor hancur menjadi debu bintang. Serpihan Kelima terlepas dari kehampaan, berputar kencang di udara menyatu bersama empat serpihan lain dalam ledakan cahaya keemasan.',
+          en: 'Malakor’s astral blade shatters into stardust. The Fifth Shard breaks free from the void, spiraling upward to unite with its four siblings in a blinding golden Nova.',
+        ),
+        portraitAsset: 'enemy_ascended_boss.png',
+        isFourFrameStrip: true,
+        accentColor: Color(0xFFE060E0),
+        showBackdrop: true,
+      ),
+      StorySlide(
+        speaker: 'FINAL SCENE II',
+        speakerTitle: LText(id: 'KEMBALINYA ETERNAL EMBER', en: 'REBIRTH OF THE ETERNAL EMBER'),
+        body: LText(
+          id: 'Untuk pertama kalinya dalam seratus tahun, hujan abu Emberfall berhenti. Awan kelam terbelah di atas Ashen Crypt, Cursed Forest, dan Frozen Sanctum—menyambut matahari pagi Kerajaan Valen.',
+          en: 'For the first time in a hundred years, the ash rain of Emberfall ceases. Dark clouds part over Ashen Crypt, Cursed Forest, and Frozen Sanctum—welcoming Valen’s sunrise.',
         ),
         portraitAsset: 'logo_emblem.png',
         accentColor: Color(0xFFFFD444),
         showBackdrop: true,
       ),
       StorySlide(
-        speaker: 'CHRONICLE OF VALEN',
-        speakerTitle: LText(id: 'LEGENDA ABADI', en: 'THE ENDLESS LEGEND'),
+        speaker: 'KAEL, LYRA & VEX',
+        speakerTitle: LText(id: 'FAJAR BARU VALEN', en: 'A NEW DAWN FOR VALEN'),
         body: LText(
-          id: 'Namamu kini terukir abadi dalam Chronicle of Valen. Namun gema kegelapan masih mengintai di alam Endless—seberapa jauh legendamu dapat bertahan?',
-          en: 'Your name is now etched forever in the Chronicle of Valen. Yet echoes of darkness linger in Endless Mode—how far will your legend endure?',
+          id: 'Berdiri di puncak menara yang kini hangat oleh cahaya Eternal Ember, Kael, Lyra, dan Vex menurunkan senjata mereka. “Api telah kembali menyala. Kerajaan Valen akhirnya bebas.”',
+          en: 'Standing atop the sunlit spire warmed by the reborn Eternal Ember, Kael, Lyra, and Vex lower their weapons. “The flame burns once more. Valen is finally free.”',
         ),
         portraitAsset: 'hero_kael.png',
         isFourFrameStrip: true,
@@ -265,6 +373,20 @@ const List<StoryActDef> kStoryActs = [
         showBackdrop: true,
       ),
     ],
+  ),
+];
+
+const List<StorySlide> kNightmareSecretEpilogue = [
+  StorySlide(
+    speaker: 'SECRET NIGHTMARE EPILOGUE',
+    speakerTitle: LText(id: 'EPILOG RAHASIA • NIGHTMARE', en: 'SECRET EPILOGUE • NIGHTMARE'),
+    body: LText(
+      id: 'Bahkan di dalam mimpi tergelap Malakor tempat pasukan kegelapan bangkit dua kali lebih ganas, apimu tak tergoyahkan. Para sejarawan Valen mencatat namamu sebagai Ascended Sovereign!',
+      en: 'Even inside Malakor’s darkest nightmare where legions surge twice as fierce, your flame never wavered. Valen’s chroniclers hail you as the Ascended Sovereign!',
+    ),
+    portraitAsset: 'logo_emblem.png',
+    accentColor: Color(0xFFE060E0),
+    showBackdrop: true,
   ),
 ];
 
@@ -313,7 +435,7 @@ const Map<String, HeroLoreDef> kHeroLore = {
   ),
 };
 
-// ---------------- BESTIARY LORE ----------------
+// ---------------- BESTIARY LORE (10 ENTRIES) ----------------
 
 const Map<EnemyKind, LText> kBestiaryLore = {
   EnemyKind.slime: LText(
@@ -345,8 +467,16 @@ const Map<EnemyKind, LText> kBestiaryLore = {
     en: 'A gold-crowned skeletal general guarding ancient Relic vaults. Defeating it drops a multi-upgrade Treasure Chest.',
   ),
   EnemyKind.finalBoss: LText(
-    id: 'Malakor, penghancur Eternal Ember dan penguasa Obsidian Citadel. Serangan cincin apinya menjadi ujian puncak setiap penyintas.',
-    en: 'Malakor, shatterer of the Eternal Ember and lord of Obsidian Citadel. His ring of fire tests every survivor’s build.',
+    id: 'Malakor dalam wujud baja Crimson Dreadlord, penghancur Eternal Ember dan penguasa Obsidian Citadel.',
+    en: 'Malakor in his armored Crimson Dreadlord form, shatterer of the Eternal Ember and lord of Obsidian Citadel.',
+  ),
+  EnemyKind.glacialBoss: LText(
+    id: 'Penjaga kuno Frozen Sanctum yang membekukan waktu demi mengurung Serpihan Keempat. Tombak kristalnya membelah ruang.',
+    en: 'Ancient warden of the Frozen Sanctum who froze time to seal the Fourth Shard. Its crystal halberd cleaves the storm.',
+  ),
+  EnemyKind.ascendedBoss: LText(
+    id: 'Wujud kosmik bersayap enam sang Malakor di jantung Abyssal Rift. Menumbangkannya mengakhiri era Emberfall selamanya.',
+    en: 'Malakor’s six-winged cosmic form inside the Abyssal Rift. Vanquishing him ends the age of Emberfall forever.',
   ),
 };
 
@@ -359,7 +489,20 @@ DialogueCue buildRunStartCue({
   required Color heroColor,
   required String arenaId,
   required String lang,
+  bool nightmare = false,
 }) {
+  if (nightmare) {
+    final nm = const LText(
+      id: 'NIGHTMARE MODE! Aura kegelapan jauh lebih pekat—bertahanlah!',
+      en: 'NIGHTMARE MODE! The dark aura surges twice as fierce—hold fast!',
+    );
+    return DialogueCue(
+      speaker: heroName.toUpperCase(),
+      text: nm.of(lang),
+      portraitAsset: heroSprite,
+      accentColor: const Color(0xFFE060E0),
+    );
+  }
   final line = switch (arenaId) {
     'forest' => const LText(
         id: 'Kabut semakin tebal... tetap waspada dan kumpulkan XP!',
@@ -368,6 +511,14 @@ DialogueCue buildRunStartCue({
     'citadel' => const LText(
         id: 'Inilah jantung Obsidian Citadel. Malakor akan jatuh malam ini!',
         en: 'The heart of Obsidian Citadel. Malakor falls tonight!',
+      ),
+    'sanctum' => const LText(
+        id: 'Hawa Frozen Sanctum menusuk tulang... nyalakan api Relic!',
+        en: 'Frozen Sanctum bites to the bone... ignite the Relic flames!',
+      ),
+    'rift' => const LText(
+        id: 'Inilah Abyssal Rift—babak terakhir demi fajar Kerajaan Valen!',
+        en: 'The Abyssal Rift—our final stand for the dawn of Valen!',
       ),
     _ => const LText(
         id: 'Ashen Crypt bergetar... saatnya menyalakan kembali api Valen!',
@@ -385,8 +536,8 @@ DialogueCue buildRunStartCue({
 DialogueCue buildMiniBossCue({required int index, required String lang}) {
   final line = index == 1
       ? const LText(
-          id: '“Api kecilmu takkan melewati makam ini! Hadapi bilahku!”',
-          en: '“Your puny flame will not pass this crypt! Face my cleaver!”',
+          id: '“Api kecilmu takkan melewati tempat ini! Hadapi bilahku!”',
+          en: '“Your puny flame will not pass! Face my cleaver!”',
         )
       : const LText(
           id: '“Kau masih hidup?! Pasukan Dreadlord akan melumatmu habis!”',
@@ -400,7 +551,31 @@ DialogueCue buildMiniBossCue({required int index, required String lang}) {
   );
 }
 
-DialogueCue buildFinalBossCue({required String lang}) {
+DialogueCue buildFinalBossCue({required EnemyKind bossKind, required String lang}) {
+  if (bossKind == EnemyKind.glacialBoss) {
+    const line = LText(
+      id: '“Akulah Glacial Sovereign! Biar kuil ini menjadi makam bekumu!”',
+      en: '“I am the Glacial Sovereign! Let this sanctum become your frozen tomb!”',
+    );
+    return DialogueCue(
+      speaker: 'GLACIAL SOVEREIGN',
+      text: line.of(lang),
+      portraitAsset: 'enemy_glacial_boss.png',
+      accentColor: const Color(0xFF56C8F0),
+    );
+  }
+  if (bossKind == EnemyKind.ascendedBoss) {
+    const line = LText(
+      id: '“MALAKOR ASCENDED TELAH TIBA! Semua serpihan api akan padam hari ini!”',
+      en: '“MALAKOR ASCENDED HAS ARRIVED! Every spark of hope dies today!”',
+    );
+    return DialogueCue(
+      speaker: 'MALAKOR ASCENDED',
+      text: line.of(lang),
+      portraitAsset: 'enemy_ascended_boss.png',
+      accentColor: const Color(0xFFE060E0),
+    );
+  }
   const line = LText(
     id: '“Akulah Malakor, pembawa Emberfall! Biar dunia menyaksikan padamnya apimu!”',
     en: '“I am Malakor, bringer of Emberfall! Watch your last spark die!”',
