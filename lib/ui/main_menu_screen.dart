@@ -27,7 +27,6 @@ class _MainMenuScreenState extends State<MainMenuScreen> {
     final act = actForArena(arena.id);
 
     if (!save.seenBriefings.contains(arena.id)) {
-      save.markBriefingSeen(arena.id);
       Navigator.of(context).push(
         MaterialPageRoute(
           builder: (ctx) => StoryCutsceneScreen(
@@ -35,6 +34,7 @@ class _MainMenuScreenState extends State<MainMenuScreen> {
             slides: act.briefing,
             finalButtonLabel: save.storyLanguage == 'id' ? 'MULAI BERTEMPUR' : 'BEGIN BATTLE',
             onFinished: () {
+              save.markBriefingSeen(arena.id);
               Navigator.of(ctx).pushReplacement(
                 MaterialPageRoute(
                   builder: (_) => GameScreen(

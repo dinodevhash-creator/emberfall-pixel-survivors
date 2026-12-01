@@ -187,28 +187,32 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
                   ),
                 ),
 
-              // First-time control hint at bottom for 4.5 seconds
+              // First-time control hint positioned cleanly above any active RPG dialogue box
               ValueListenableBuilder<HudSnapshot>(
                 valueListenable: _game.hudNotifier,
                 builder: (context, hud, _) {
                   if (hud.elapsedSeconds > 4.5 || _joyOrigin != null) {
                     return const SizedBox.shrink();
                   }
+                  final bottomOffset = hud.activeDialogue != null ? 108.0 : 34.0;
                   return Positioned(
                     left: 0,
                     right: 0,
-                    bottom: 34,
-                    child: IgnorePointer(
-                      child: Center(
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
-                          decoration: BoxDecoration(
-                            color: PixelColors.bgDeep.withValues(alpha: 0.78),
-                            border: Border.all(color: PixelColors.borderLight, width: 1.5),
-                          ),
-                          child: Text(
-                            'DRAG ANYWHERE TO MOVE • AUTO-ATTACK',
-                            style: pixelText(size: 10, color: PixelColors.textMuted),
+                    bottom: bottomOffset,
+                    child: SafeArea(
+                      top: false,
+                      child: IgnorePointer(
+                        child: Center(
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
+                            decoration: BoxDecoration(
+                              color: PixelColors.bgDeep.withValues(alpha: 0.82),
+                              border: Border.all(color: PixelColors.borderLight, width: 1.5),
+                            ),
+                            child: Text(
+                              'DRAG ANYWHERE TO MOVE • AUTO-ATTACK',
+                              style: pixelText(size: 10, color: PixelColors.textMuted),
+                            ),
                           ),
                         ),
                       ),

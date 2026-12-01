@@ -26,6 +26,7 @@ class StoryCutsceneScreen extends StatefulWidget {
 class _StoryCutsceneScreenState extends State<StoryCutsceneScreen> {
   int _index = 0;
   int _visibleChars = 0;
+  bool _completed = false;
   Timer? _typeTimer;
 
   StorySlide get _currentSlide => widget.slides[_index];
@@ -62,7 +63,15 @@ class _StoryCutsceneScreenState extends State<StoryCutsceneScreen> {
     });
   }
 
+  void _finishOnce() {
+    if (_completed) return;
+    _completed = true;
+    _typeTimer?.cancel();
+    widget.onFinished();
+  }
+
   void _advance() {
+    if (_completed) return;
     AudioManager.instance.playSfx('click', volume: 0.30);
     if (!_isTypingDone) {
       _typeTimer?.cancel();
@@ -73,14 +82,14 @@ class _StoryCutsceneScreenState extends State<StoryCutsceneScreen> {
       setState(() => _index += 1);
       _startTyping();
     } else {
-      widget.onFinished();
+      _finishOnce();
     }
   }
 
   void _skip() {
+    if (_completed) return;
     AudioManager.instance.playSfx('click', volume: 0.30);
-    _typeTimer?.cancel();
-    widget.onFinished();
+    _finishOnce();
   }
 
   @override

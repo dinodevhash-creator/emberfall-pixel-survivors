@@ -138,7 +138,6 @@ class SelectScreen extends StatelessWidget {
                     onPressed: () {
                       AudioManager.instance.playSfx('click');
                       if (!saveManager.seenBriefings.contains(selectedArena.id)) {
-                        saveManager.markBriefingSeen(selectedArena.id);
                         Navigator.of(context).pushReplacement(
                           MaterialPageRoute(
                             builder: (ctx) => StoryCutsceneScreen(
@@ -147,6 +146,7 @@ class SelectScreen extends StatelessWidget {
                               finalButtonLabel:
                                   lang == 'id' ? 'MULAI BERTEMPUR' : 'BEGIN BATTLE',
                               onFinished: () {
+                                saveManager.markBriefingSeen(selectedArena.id);
                                 Navigator.of(ctx).pushReplacement(
                                   MaterialPageRoute(
                                     builder: (_) => GameScreen(
