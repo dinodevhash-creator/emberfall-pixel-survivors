@@ -1,10 +1,12 @@
 import 'package:material_ui/material_ui.dart';
 import '../game/data/arenas_data.dart';
 import '../game/data/heroes_data.dart';
+import '../game/data/story_data.dart';
 import '../game/systems/audio_manager.dart';
 import '../game/systems/save_manager.dart';
 import 'game_screen.dart';
 import 'pixel_theme.dart';
+import 'story_cutscene_screen.dart';
 
 class SelectScreen extends StatelessWidget {
   final SaveManager saveManager;
@@ -18,6 +20,8 @@ class SelectScreen extends StatelessWidget {
       builder: (context, _) {
         final selectedHero = heroById(saveManager.selectedHeroId);
         final selectedArena = arenaById(saveManager.selectedArenaId);
+        final selectedAct = actForArena(selectedArena.id);
+        final lang = saveManager.storyLanguage;
 
         return Scaffold(
           backgroundColor: PixelColors.bgDeep,
@@ -94,13 +98,15 @@ class SelectScreen extends StatelessWidget {
                       ],
                       const SizedBox(height: 12),
                       Text(
-                        'CHOOSE ARENA BIOME',
+                        'CHOOSE CAMPAIGN ACT / ARENA',
                         style: pixelText(size: 12, color: PixelColors.cyan, letterSpacing: 1.6),
                       ),
                       const SizedBox(height: 8),
                       for (final arena in kArenas) ...[
                         _ArenaCard(
                           arena: arena,
+                          actBadge:
+                              '${actForArena(arena.id).actNumber}${saveManager.completedActs.contains(arena.id) ? " ★" : ""}',
                           unlocked: saveManager.unlockedArenas.contains(arena.id),
                           selected: saveManager.selectedArenaId == arena.id,
                           gold: saveManager.gold,
@@ -123,7 +129,7 @@ class SelectScreen extends StatelessWidget {
                 Padding(
                   padding: const EdgeInsets.fromLTRB(14, 6, 14, 16),
                   child: PixelButton(
-                    label: 'ENTER ${selectedArena.name.toUpperCase()}',
+                    label: '${selectedAct.actNumber}: ${selectedArena.name.toUpperCase()}',
                     icon: Icons.local_fire_department,
                     height: 54,
                     fontSize: 15,
@@ -131,15 +137,40 @@ class SelectScreen extends StatelessWidget {
                     borderColor: PixelColors.gold,
                     onPressed: () {
                       AudioManager.instance.playSfx('click');
-                      Navigator.of(context).pushReplacement(
-                        MaterialPageRoute(
-                          builder: (_) => GameScreen(
-                            saveManager: saveManager,
-                            hero: selectedHero,
-                            arena: selectedArena,
+                      if (!saveManager.seenBriefings.contains(selectedArena.id)) {
+                        saveManager.markBriefingSeen(selectedArena.id);
+                        Navigator.of(context).pushReplacement(
+                          MaterialPageRoute(
+                            builder: (ctx) => StoryCutsceneScreen(
+                              saveManager: saveManager,
+                              slides: selectedAct.briefing,
+                              finalButtonLabel:
+                                  lang == 'id' ? 'MULAI BERTEMPUR' : 'BEGIN BATTLE',
+                              onFinished: () {
+                                Navigator.of(ctx).pushReplacement(
+                                  MaterialPageRoute(
+                                    builder: (_) => GameScreen(
+                                      saveManager: saveManager,
+                                      hero: selectedHero,
+                                      arena: selectedArena,
+                                    ),
+                                  ),
+                                );
+                              },
+                            ),
                           ),
-                        ),
-                      );
+                        );
+                      } else {
+                        Navigator.of(context).pushReplacement(
+                          MaterialPageRoute(
+                            builder: (_) => GameScreen(
+                              saveManager: saveManager,
+                              hero: selectedHero,
+                              arena: selectedArena,
+                            ),
+                          ),
+                        );
+                      }
                     },
                   ),
                 ),
@@ -252,6 +283,7 @@ class _HeroCard extends StatelessWidget {
 
 class _ArenaCard extends StatelessWidget {
   final ArenaDef arena;
+  final String actBadge;
   final bool unlocked;
   final bool selected;
   final int gold;
@@ -260,6 +292,7 @@ class _ArenaCard extends StatelessWidget {
 
   const _ArenaCard({
     required this.arena,
+    required this.actBadge,
     required this.unlocked,
     required this.selected,
     required this.gold,
@@ -291,9 +324,9 @@ class _ArenaCard extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    arena.name.toUpperCase(),
+                    '$actBadge • ${arena.name.toUpperCase()}',
                     style: pixelText(
-                      size: 13,
+                      size: 12,
                       color: selected ? PixelColors.gold : PixelColors.textPrimary,
                     ),
                   ),

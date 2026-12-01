@@ -14,6 +14,7 @@ import 'components/projectile.dart';
 import 'data/arenas_data.dart';
 import 'data/enemies_data.dart';
 import 'data/heroes_data.dart';
+import 'data/story_data.dart';
 import 'data/weapons_data.dart';
 import 'systems/audio_manager.dart';
 import 'systems/save_manager.dart';
@@ -33,6 +34,7 @@ class HudSnapshot {
   final String? bossName;
   final double bossHpPct;
   final String? bannerText;
+  final DialogueCue? activeDialogue;
   final bool lowHp;
 
   const HudSnapshot({
@@ -48,6 +50,7 @@ class HudSnapshot {
     this.bossName,
     this.bossHpPct = 0,
     this.bannerText,
+    this.activeDialogue,
     this.lowHp = false,
   });
 }
@@ -85,6 +88,7 @@ class EmberfallGame extends FlameGame with KeyboardEvents {
   int _persistedGold = 0;
   int _persistedKills = 0;
   bool _persistedVictory = false;
+  final Set<String> _sessionDiscoveredEnemies = {};
 
   final Vector2 _camPos = Vector2.zero();
   double _spawnTimer = 0.15;
@@ -92,6 +96,9 @@ class EmberfallGame extends FlameGame with KeyboardEvents {
   double _shakeIntensity = 0;
   double _bannerTimer = 0;
   String? _bannerText;
+  double _dialogueTimer = 0;
+  DialogueCue? _activeDialogue;
+  int _miniBossCount = 0;
   double _hudSyncTimer = 0;
 
   final Map<WeaponId, double> _weaponTimers = {};
@@ -214,6 +221,17 @@ class EmberfallGame extends FlameGame with KeyboardEvents {
     }
 
     showBanner('SURVIVE 05:00 — ${arena.name.toUpperCase()}', duration: 2.8);
+    showDialogue(
+      buildRunStartCue(
+        heroId: hero.id,
+        heroName: hero.name,
+        heroSprite: hero.spriteAsset,
+        heroColor: hero.accentColor,
+        arenaId: arena.id,
+        lang: saveManager.storyLanguage,
+      ),
+      duration: 4.2,
+    );
     AudioManager.instance.startBgm();
     _syncHud();
   }
@@ -240,6 +258,12 @@ class EmberfallGame extends FlameGame with KeyboardEvents {
   void showBanner(String message, {double duration = 2.6}) {
     _bannerText = message;
     _bannerTimer = duration;
+    _syncHud();
+  }
+
+  void showDialogue(DialogueCue cue, {double duration = 4.2}) {
+    _activeDialogue = cue;
+    _dialogueTimer = duration;
     _syncHud();
   }
 
@@ -308,6 +332,12 @@ class EmberfallGame extends FlameGame with KeyboardEvents {
         _bannerText = null;
       }
     }
+    if (_dialogueTimer > 0) {
+      _dialogueTimer -= clampedDt;
+      if (_dialogueTimer <= 0) {
+        _activeDialogue = null;
+      }
+    }
 
     // Prune dead references cleanly
     activeEnemies.removeWhere((e) => !e.isMounted || e.isDead);
@@ -337,8 +367,17 @@ class EmberfallGame extends FlameGame with KeyboardEvents {
       triggerShake(7.0, 0.45);
       if (milestone == EnemyKind.finalBoss) {
         showBanner('CRIMSON DREADLORD AWAKENS!', duration: 3.5);
+        showDialogue(
+          buildFinalBossCue(lang: saveManager.storyLanguage),
+          duration: 5.0,
+        );
       } else {
+        _miniBossCount += 1;
         showBanner('ELITE MINI-BOSS APPROACHES!', duration: 3.0);
+        showDialogue(
+          buildMiniBossCue(index: _miniBossCount, lang: saveManager.storyLanguage),
+          duration: 4.5,
+        );
       }
     }
 
@@ -648,6 +687,7 @@ class EmberfallGame extends FlameGame with KeyboardEvents {
 
   void onEnemyKilled(EnemyComponent enemy) {
     kills += 1;
+    _sessionDiscoveredEnemies.add(enemy.def.kind.name);
     world.add(
       PixelParticleBurst(
         position: enemy.position.clone(),
@@ -798,6 +838,16 @@ class EmberfallGame extends FlameGame with KeyboardEvents {
     }
     if (option.kind == UpgradeOptionKind.evolution) {
       showBanner('EVOLVED: ${option.title.toUpperCase()}!', duration: 2.6);
+      showDialogue(
+        buildEvolutionCue(
+          heroName: hero.name,
+          heroSprite: hero.spriteAsset,
+          heroColor: hero.accentColor,
+          evolvedWeaponName: option.title,
+          lang: saveManager.storyLanguage,
+        ),
+        duration: 4.0,
+      );
       triggerShake(5.0, 0.28);
     }
     overlays.remove('levelUp');
@@ -919,6 +969,12 @@ class EmberfallGame extends FlameGame with KeyboardEvents {
       levelReached: level,
       victory: recordVictory,
     );
+    if (_sessionDiscoveredEnemies.isNotEmpty) {
+      saveManager.recordDiscoveredEnemies(_sessionDiscoveredEnemies);
+    }
+    if (recordVictory) {
+      saveManager.markActCompleted(arena.id);
+    }
   }
 
   void _syncHud() {
@@ -943,6 +999,7 @@ class EmberfallGame extends FlameGame with KeyboardEvents {
       bossName: activeBoss?.def.name,
       bossHpPct: activeBoss != null ? (activeBoss.hp / activeBoss.maxHp).clamp(0.0, 1.0) : 0,
       bannerText: _bannerText,
+      activeDialogue: _activeDialogue,
       lowHp: hp / build.maxHp <= 0.30,
     );
   }

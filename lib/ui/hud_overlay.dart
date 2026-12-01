@@ -18,6 +18,7 @@ class HudOverlay extends StatelessWidget {
         return IgnorePointer(
           ignoring: false,
           child: Stack(
+            fit: StackFit.expand,
             children: [
               // Subtle red danger border when HP is critical
               if (hud.lowHp)
@@ -205,6 +206,77 @@ class HudOverlay extends StatelessWidget {
                   ),
                 ),
               ),
+
+              // Non-blocking Retro RPG Dialogue Box for boss/hero story moments
+              if (hud.activeDialogue != null)
+                Positioned(
+                  left: 12,
+                  right: 12,
+                  bottom: 20,
+                  child: SafeArea(
+                    top: false,
+                    child: IgnorePointer(
+                      child: Container(
+                        padding: const EdgeInsets.all(10),
+                        decoration: BoxDecoration(
+                          color: PixelColors.bgDeep.withValues(alpha: 0.90),
+                          border: Border.all(
+                            color: hud.activeDialogue!.accentColor,
+                            width: 2,
+                          ),
+                        ),
+                        child: Row(
+                          children: [
+                            Container(
+                              width: 44,
+                              height: 44,
+                              decoration: BoxDecoration(
+                                color: PixelColors.panelDark,
+                                border: Border.all(
+                                  color: hud.activeDialogue!.accentColor,
+                                  width: 1.8,
+                                ),
+                              ),
+                              child: Center(
+                                child: PixelSpriteIcon(
+                                  assetName: hud.activeDialogue!.portraitAsset,
+                                  size: 36,
+                                  isFourFrameStrip: hud.activeDialogue!.isFourFrameStrip,
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Text(
+                                    hud.activeDialogue!.speaker,
+                                    style: pixelText(
+                                      size: 11,
+                                      color: hud.activeDialogue!.accentColor,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 3),
+                                  Text(
+                                    hud.activeDialogue!.text,
+                                    style: pixelText(
+                                      size: 11,
+                                      color: PixelColors.textPrimary,
+                                      weight: FontWeight.w600,
+                                      letterSpacing: 0.2,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
             ],
           ),
         );

@@ -1,25 +1,95 @@
 import 'package:material_ui/material_ui.dart';
 import '../game/data/arenas_data.dart';
 import '../game/data/heroes_data.dart';
+import '../game/data/story_data.dart';
 import '../game/systems/audio_manager.dart';
 import '../game/systems/save_manager.dart';
 import 'armory_screen.dart';
+import 'chronicle_screen.dart';
 import 'game_screen.dart';
 import 'pixel_theme.dart';
 import 'select_screen.dart';
+import 'story_cutscene_screen.dart';
 
-class MainMenuScreen extends StatelessWidget {
+class MainMenuScreen extends StatefulWidget {
   final SaveManager saveManager;
 
   const MainMenuScreen({super.key, required this.saveManager});
 
   @override
+  State<MainMenuScreen> createState() => _MainMenuScreenState();
+}
+
+class _MainMenuScreenState extends State<MainMenuScreen> {
+  void _launchRunWithOptionalBriefing(HeroDef hero, ArenaDef arena) {
+    AudioManager.instance.playSfx('click');
+    final save = widget.saveManager;
+    final act = actForArena(arena.id);
+
+    if (!save.seenBriefings.contains(arena.id)) {
+      save.markBriefingSeen(arena.id);
+      Navigator.of(context).push(
+        MaterialPageRoute(
+          builder: (ctx) => StoryCutsceneScreen(
+            saveManager: save,
+            slides: act.briefing,
+            finalButtonLabel: save.storyLanguage == 'id' ? 'MULAI BERTEMPUR' : 'BEGIN BATTLE',
+            onFinished: () {
+              Navigator.of(ctx).pushReplacement(
+                MaterialPageRoute(
+                  builder: (_) => GameScreen(
+                    saveManager: save,
+                    hero: hero,
+                    arena: arena,
+                  ),
+                ),
+              );
+            },
+          ),
+        ),
+      );
+      return;
+    }
+
+    Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => GameScreen(
+          saveManager: save,
+          hero: hero,
+          arena: arena,
+        ),
+      ),
+    );
+  }
+
+  void _openPrologue() {
+    AudioManager.instance.playSfx('click');
+    final save = widget.saveManager;
+    Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (ctx) => StoryCutsceneScreen(
+          saveManager: save,
+          slides: kPrologueSlides,
+          finalButtonLabel: save.storyLanguage == 'id' ? 'MASUK SANCTUARY' : 'ENTER SANCTUARY',
+          onFinished: () {
+            save.markPrologueSeen();
+            Navigator.of(ctx).pop();
+          },
+        ),
+      ),
+    );
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final saveManager = widget.saveManager;
     return AnimatedBuilder(
       animation: saveManager,
       builder: (context, _) {
         final hero = heroById(saveManager.selectedHeroId);
         final arena = arenaById(saveManager.selectedArenaId);
+        final act = actForArena(arena.id);
+        final lang = saveManager.storyLanguage;
 
         return Scaffold(
           backgroundColor: PixelColors.bgDeep,
@@ -30,13 +100,13 @@ class MainMenuScreen extends StatelessWidget {
                 top: 0,
                 left: 0,
                 right: 0,
-                height: 320,
+                height: 310,
                 child: ShaderMask(
                   shaderCallback: (bounds) => const LinearGradient(
                     begin: Alignment.topCenter,
                     end: Alignment.bottomCenter,
                     colors: [Colors.white, Colors.transparent],
-                    stops: [0.45, 1.0],
+                    stops: [0.42, 1.0],
                   ).createShader(bounds),
                   blendMode: BlendMode.dstIn,
                   child: Image.asset(
@@ -49,29 +119,45 @@ class MainMenuScreen extends StatelessWidget {
 
               SafeArea(
                 child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+                  padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
                   child: Column(
                     children: [
-                      // Top Bar: Gold & Audio toggles
+                      // Top Bar: Gold + Language (ID/EN) & Audio toggles
                       Row(
                         children: [
                           PixelPanel(
                             color: PixelColors.panelDark.withValues(alpha: 0.92),
                             borderColor: PixelColors.gold,
-                            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                            padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
                             child: Row(
                               mainAxisSize: MainAxisSize.min,
                               children: [
-                                const Icon(Icons.monetization_on, color: PixelColors.gold, size: 18),
-                                const SizedBox(width: 6),
+                                const Icon(Icons.monetization_on, color: PixelColors.gold, size: 17),
+                                const SizedBox(width: 5),
                                 Text(
                                   '${saveManager.gold} GOLD',
-                                  style: pixelText(size: 13, color: PixelColors.gold),
+                                  style: pixelText(size: 12, color: PixelColors.gold),
                                 ),
                               ],
                             ),
                           ),
                           const Spacer(),
+                          GestureDetector(
+                            onTap: () {
+                              AudioManager.instance.playSfx('click');
+                              saveManager.setStoryLanguage(lang == 'id' ? 'en' : 'id');
+                            },
+                            child: PixelPanel(
+                              color: PixelColors.panelDark.withValues(alpha: 0.92),
+                              borderColor: PixelColors.gold,
+                              padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 7),
+                              child: Text(
+                                lang.toUpperCase(),
+                                style: pixelText(size: 11, color: PixelColors.gold),
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 6),
                           _IconToggle(
                             icon: saveManager.bgmEnabled ? Icons.music_note : Icons.music_off,
                             active: saveManager.bgmEnabled,
@@ -81,7 +167,7 @@ class MainMenuScreen extends StatelessWidget {
                               await AudioManager.instance.setBgmEnabled(next);
                             },
                           ),
-                          const SizedBox(width: 8),
+                          const SizedBox(width: 6),
                           _IconToggle(
                             icon: saveManager.sfxEnabled ? Icons.volume_up : Icons.volume_off,
                             active: saveManager.sfxEnabled,
@@ -98,8 +184,8 @@ class MainMenuScreen extends StatelessWidget {
 
                       // Emblem & Pixel Title
                       Container(
-                        width: 112,
-                        height: 112,
+                        width: 102,
+                        height: 102,
                         decoration: BoxDecoration(
                           border: Border.all(color: PixelColors.gold, width: 3),
                           boxShadow: const [
@@ -112,12 +198,12 @@ class MainMenuScreen extends StatelessWidget {
                           filterQuality: FilterQuality.none,
                         ),
                       ),
-                      const SizedBox(height: 14),
+                      const SizedBox(height: 12),
                       Text(
                         'EMBERFALL',
                         textAlign: TextAlign.center,
                         style: pixelText(
-                          size: 34,
+                          size: 32,
                           color: PixelColors.gold,
                           letterSpacing: 4.0,
                         ),
@@ -126,14 +212,14 @@ class MainMenuScreen extends StatelessWidget {
                         'PIXEL SURVIVORS',
                         textAlign: TextAlign.center,
                         style: pixelText(
-                          size: 15,
+                          size: 14,
                           color: PixelColors.ember,
-                          letterSpacing: 4.5,
+                          letterSpacing: 4.2,
                         ),
                       ),
-                      const SizedBox(height: 18),
+                      const SizedBox(height: 14),
 
-                      // Active Loadout Summary Card
+                      // Active Campaign Act + Loadout Card
                       PixelPanel(
                         color: PixelColors.panelDark.withValues(alpha: 0.94),
                         borderColor: hero.accentColor,
@@ -151,14 +237,19 @@ class MainMenuScreen extends StatelessWidget {
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
                                   Text(
-                                    '${hero.name.toUpperCase()} • ${arena.name.toUpperCase()}',
-                                    style: pixelText(size: 12, color: PixelColors.gold),
+                                    '${act.actNumber}: ${act.title.of(lang).toUpperCase()}',
+                                    style: pixelText(size: 11, color: PixelColors.gold),
                                   ),
                                   const SizedBox(height: 3),
                                   Text(
-                                    'BEST: ${formatTime(saveManager.bestSurvivalSeconds.toDouble())}  •  KILLS: ${saveManager.totalKills}  •  WINS: ${saveManager.victories}',
+                                    '${hero.name.toUpperCase()} • ${arena.name.toUpperCase()}',
+                                    style: pixelText(size: 11, color: PixelColors.textPrimary),
+                                  ),
+                                  const SizedBox(height: 3),
+                                  Text(
+                                    'ACTS: ${saveManager.completedActs.length}/3  •  BEST: ${formatTime(saveManager.bestSurvivalSeconds.toDouble())}  •  KILLS: ${saveManager.totalKills}',
                                     style: pixelText(
-                                      size: 10,
+                                      size: 9,
                                       color: PixelColors.textMuted,
                                       weight: FontWeight.w600,
                                     ),
@@ -170,38 +261,29 @@ class MainMenuScreen extends StatelessWidget {
                         ),
                       ),
 
-                      const SizedBox(height: 18),
+                      const SizedBox(height: 14),
 
-                      // Main CTA Buttons
+                      // Primary Campaign Play CTA
                       PixelButton(
                         label: 'START SURVIVAL RUN',
                         icon: Icons.play_arrow,
-                        height: 58,
-                        fontSize: 17,
+                        height: 54,
+                        fontSize: 16,
                         color: PixelColors.ember,
                         borderColor: PixelColors.gold,
-                        onPressed: () {
-                          AudioManager.instance.playSfx('click');
-                          Navigator.of(context).push(
-                            MaterialPageRoute(
-                              builder: (_) => GameScreen(
-                                saveManager: saveManager,
-                                hero: hero,
-                                arena: arena,
-                              ),
-                            ),
-                          );
-                        },
+                        onPressed: () => _launchRunWithOptionalBriefing(hero, arena),
                       ),
-                      const SizedBox(height: 12),
+                      const SizedBox(height: 10),
+
+                      // Secondary Row: Heroes & Arenas | Armory
                       Row(
                         children: [
                           Expanded(
                             child: PixelButton(
                               label: 'HEROES & ARENAS',
                               icon: Icons.shield,
-                              height: 48,
-                              fontSize: 12,
+                              height: 46,
+                              fontSize: 11,
                               color: PixelColors.panelMid,
                               borderColor: PixelColors.cyan,
                               onPressed: () {
@@ -219,8 +301,8 @@ class MainMenuScreen extends StatelessWidget {
                             child: PixelButton(
                               label: 'ARMORY',
                               icon: Icons.upgrade,
-                              height: 48,
-                              fontSize: 12,
+                              height: 46,
+                              fontSize: 11,
                               color: PixelColors.panelMid,
                               borderColor: PixelColors.gold,
                               onPressed: () {
@@ -235,10 +317,53 @@ class MainMenuScreen extends StatelessWidget {
                           ),
                         ],
                       ),
+                      const SizedBox(height: 10),
 
-                      const SizedBox(height: 16),
+                      // Story Row: Chronicle Codex | Prologue Story
+                      Row(
+                        children: [
+                          Expanded(
+                            flex: 3,
+                            child: PixelButton(
+                              label: lang == 'id' ? 'CHRONICLE & LORE' : 'CHRONICLE CODEX',
+                              icon: Icons.menu_book,
+                              height: 44,
+                              fontSize: 11,
+                              color: const Color(0xFF23173B),
+                              borderColor: PixelColors.violet,
+                              onPressed: () {
+                                AudioManager.instance.playSfx('click');
+                                Navigator.of(context).push(
+                                  MaterialPageRoute(
+                                    builder: (_) => ChronicleScreen(saveManager: saveManager),
+                                  ),
+                                );
+                              },
+                            ),
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            flex: 2,
+                            child: PixelButton(
+                              label: !saveManager.prologueSeen
+                                  ? (lang == 'id' ? 'PROLOG ★' : 'STORY ★')
+                                  : (lang == 'id' ? 'PROLOG' : 'PROLOGUE'),
+                              icon: Icons.auto_stories,
+                              height: 44,
+                              fontSize: 11,
+                              color: !saveManager.prologueSeen
+                                  ? PixelColors.goldDark
+                                  : PixelColors.panelDark,
+                              borderColor: PixelColors.gold,
+                              onPressed: _openPrologue,
+                            ),
+                          ),
+                        ],
+                      ),
+
+                      const SizedBox(height: 12),
                       Text(
-                        'v1.0.0 • 100% OFFLINE • ONE-HAND PIXEL ACTION',
+                        'v1.1.0 • 3-ACT STORY CAMPAIGN • 100% OFFLINE',
                         style: pixelText(
                           size: 9,
                           color: PixelColors.textMuted,

@@ -1,7 +1,9 @@
 import 'package:material_ui/material_ui.dart';
+import '../game/data/story_data.dart';
 import '../game/emberfall_game.dart';
 import '../game/systems/audio_manager.dart';
 import 'pixel_theme.dart';
+import 'story_cutscene_screen.dart';
 
 class ResultOverlay extends StatelessWidget {
   final EmberfallGame game;
@@ -16,8 +18,10 @@ class ResultOverlay extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isVictory = game.victoryAchieved && !game.runEnded;
+    final lang = game.saveManager.storyLanguage;
+    final act = actForArena(game.arena.id);
     final title = isVictory
-        ? 'VICTORY!'
+        ? '${act.actNumber} VICTORY!'
         : (game.victoryAchieved ? 'ENDLESS LEGEND!' : 'YOU FALL...');
     final accent = isVictory ? PixelColors.gold : PixelColors.crimson;
 
@@ -43,17 +47,17 @@ class ResultOverlay extends StatelessWidget {
                     const SizedBox(height: 10),
                     Text(
                       title,
-                      style: pixelText(size: 26, color: accent, letterSpacing: 2.5),
+                      style: pixelText(size: 24, color: accent, letterSpacing: 2.2),
                     ),
                     const SizedBox(height: 6),
                     Text(
                       isVictory
-                          ? 'CRIMSON DREADLORD DEFEATED!'
+                          ? '${act.title.of(lang).toUpperCase()} — CLEARED!'
                           : '${game.hero.name.toUpperCase()} — ${game.arena.name.toUpperCase()}',
                       textAlign: TextAlign.center,
                       style: pixelText(size: 11, color: PixelColors.textMuted),
                     ),
-                    const SizedBox(height: 18),
+                    const SizedBox(height: 16),
                     PixelPanel(
                       color: PixelColors.panelMid,
                       borderColor: PixelColors.borderLight,
@@ -67,8 +71,28 @@ class ResultOverlay extends StatelessWidget {
                         ],
                       ),
                     ),
-                    const SizedBox(height: 18),
+                    const SizedBox(height: 16),
                     if (isVictory) ...[
+                      PixelButton(
+                        label: lang == 'id' ? 'TONTON EPILOG ${act.actNumber}' : 'WATCH ${act.actNumber} EPILOGUE',
+                        icon: Icons.auto_stories,
+                        color: PixelColors.goldDark,
+                        borderColor: PixelColors.gold,
+                        onPressed: () {
+                          AudioManager.instance.playSfx('click');
+                          Navigator.of(context).push(
+                            MaterialPageRoute(
+                              builder: (ctx) => StoryCutsceneScreen(
+                                saveManager: game.saveManager,
+                                slides: act.epilogue,
+                                finalButtonLabel: lang == 'id' ? 'SELESAI' : 'CONTINUE',
+                                onFinished: () => Navigator.of(ctx).pop(),
+                              ),
+                            ),
+                          );
+                        },
+                      ),
+                      const SizedBox(height: 10),
                       PixelButton(
                         label: 'CONTINUE ENDLESS MODE',
                         icon: Icons.all_inclusive,

@@ -96,6 +96,13 @@ class SaveManager extends ChangeNotifier {
   bool bgmEnabled = true;
   bool sfxEnabled = true;
 
+  // Story & Chronicle state
+  String storyLanguage = 'id'; // 'id' or 'en'
+  bool prologueSeen = false;
+  Set<String> seenBriefings = {};
+  Set<String> completedActs = {};
+  Set<String> discoveredEnemies = {};
+
   // Lifetime stats
   int bestSurvivalSeconds = 0;
   int totalKills = 0;
@@ -120,6 +127,13 @@ class SaveManager extends ChangeNotifier {
     }
     bgmEnabled = p.getBool('bgmEnabled') ?? true;
     sfxEnabled = p.getBool('sfxEnabled') ?? true;
+
+    storyLanguage = p.getString('storyLanguage') ?? 'id';
+    prologueSeen = p.getBool('prologueSeen') ?? false;
+    seenBriefings = (p.getStringList('seenBriefings') ?? []).toSet();
+    completedActs = (p.getStringList('completedActs') ?? []).toSet();
+    discoveredEnemies = (p.getStringList('discoveredEnemies') ?? []).toSet();
+
     bestSurvivalSeconds = p.getInt('bestSurvivalSeconds') ?? 0;
     totalKills = p.getInt('totalKills') ?? 0;
     highestLevel = p.getInt('highestLevel') ?? 1;
@@ -140,6 +154,13 @@ class SaveManager extends ChangeNotifier {
     }
     await p.setBool('bgmEnabled', bgmEnabled);
     await p.setBool('sfxEnabled', sfxEnabled);
+
+    await p.setString('storyLanguage', storyLanguage);
+    await p.setBool('prologueSeen', prologueSeen);
+    await p.setStringList('seenBriefings', seenBriefings.toList());
+    await p.setStringList('completedActs', completedActs.toList());
+    await p.setStringList('discoveredEnemies', discoveredEnemies.toList());
+
     await p.setInt('bestSurvivalSeconds', bestSurvivalSeconds);
     await p.setInt('totalKills', totalKills);
     await p.setInt('highestLevel', highestLevel);
@@ -154,6 +175,43 @@ class SaveManager extends ChangeNotifier {
   double get bonusXpMult => 1.0 + rankOf(MetaUpgradeId.xpGain) * 0.10;
   double get bonusGoldMult => 1.0 + rankOf(MetaUpgradeId.goldGreed) * 0.15;
   int get bonusRevives => rankOf(MetaUpgradeId.revival);
+
+  Future<void> setStoryLanguage(String lang) async {
+    if (lang != 'id' && lang != 'en') return;
+    storyLanguage = lang;
+    notifyListeners();
+    await _persist();
+  }
+
+  Future<void> markPrologueSeen() async {
+    if (prologueSeen) return;
+    prologueSeen = true;
+    await _persist();
+    notifyListeners();
+  }
+
+  Future<void> markBriefingSeen(String arenaId) async {
+    if (seenBriefings.contains(arenaId)) return;
+    seenBriefings.add(arenaId);
+    await _persist();
+    notifyListeners();
+  }
+
+  Future<void> markActCompleted(String arenaId) async {
+    if (completedActs.contains(arenaId)) return;
+    completedActs.add(arenaId);
+    await _persist();
+    notifyListeners();
+  }
+
+  Future<void> recordDiscoveredEnemies(Iterable<String> enemyKindNames) async {
+    final before = discoveredEnemies.length;
+    discoveredEnemies.addAll(enemyKindNames);
+    if (discoveredEnemies.length != before) {
+      await _persist();
+      notifyListeners();
+    }
+  }
 
   Future<bool> purchaseMetaUpgrade(MetaUpgradeDef def) async {
     final rank = rankOf(def.id);
