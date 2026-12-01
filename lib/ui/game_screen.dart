@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../game/data/arenas_data.dart';
 import '../game/data/heroes_data.dart';
 import '../game/emberfall_game.dart';
+import '../game/systems/audio_manager.dart';
 import '../game/systems/save_manager.dart';
 import 'chest_overlay.dart';
 import 'hud_overlay.dart';
@@ -29,7 +30,7 @@ class GameScreen extends StatefulWidget {
   State<GameScreen> createState() => _GameScreenState();
 }
 
-class _GameScreenState extends State<GameScreen> {
+class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
   late EmberfallGame _game;
   int _runInstanceKey = 0;
 
@@ -42,7 +43,25 @@ class _GameScreenState extends State<GameScreen> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _createGame();
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    AudioManager.instance.stopBgm();
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.paused ||
+        state == AppLifecycleState.inactive ||
+        state == AppLifecycleState.hidden) {
+      _clearJoystick();
+      _game.pauseForBackground();
+    }
   }
 
   void _createGame() {
@@ -74,8 +93,9 @@ class _GameScreenState extends State<GameScreen> {
 
   void _onPointerDown(PointerDownEvent e) {
     if (_hasBlockingOverlay || _activePointerId != null) return;
-    // Avoid hijacking top HUD bar taps (pause button)
-    if (e.localPosition.dy < 115) return;
+    // Dynamically respect status bar / notch height so top HUD taps (Pause) never trigger joystick
+    final topSafeZone = MediaQuery.of(context).padding.top + 92;
+    if (e.localPosition.dy < topSafeZone) return;
     setState(() {
       _activePointerId = e.pointer;
       _joyOrigin = e.localPosition;
@@ -124,6 +144,7 @@ class _GameScreenState extends State<GameScreen> {
       canPop: false,
       onPopInvokedWithResult: (didPop, _) {
         if (!didPop && !_hasBlockingOverlay) {
+          _clearJoystick();
           _game.togglePause();
         }
       },
@@ -166,7 +187,7 @@ class _GameScreenState extends State<GameScreen> {
                   ),
                 ),
 
-              // First-time control hint at bottom for 3 seconds
+              // First-time control hint at bottom for 4.5 seconds
               ValueListenableBuilder<HudSnapshot>(
                 valueListenable: _game.hudNotifier,
                 builder: (context, hud, _) {

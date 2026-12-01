@@ -92,13 +92,7 @@ class _PauseOverlayState extends State<PauseOverlay> {
                       borderColor: const Color(0xFFFF8A8A),
                       onPressed: () {
                         AudioManager.instance.stopBgm();
-                        g.saveManager.recordRunResult(
-                          earnedGold: g.runGold,
-                          survivalSeconds: g.elapsedSeconds.round(),
-                          kills: g.kills,
-                          levelReached: g.level,
-                          victory: g.victoryAchieved,
-                        );
+                        g.persistRunProgress(victory: g.victoryAchieved);
                         g.onExitToMenu();
                       },
                     ),

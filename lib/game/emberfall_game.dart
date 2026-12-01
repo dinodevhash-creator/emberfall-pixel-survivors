@@ -81,6 +81,11 @@ class EmberfallGame extends FlameGame with KeyboardEvents {
   bool runEnded = false;
   bool victoryAchieved = false;
 
+  // Track already-persisted deltas so Victory -> Endless -> GameOver never double-saves
+  int _persistedGold = 0;
+  int _persistedKills = 0;
+  bool _persistedVictory = false;
+
   final Vector2 _camPos = Vector2.zero();
   double _spawnTimer = 0.15;
   double _shakeTimer = 0;
@@ -140,6 +145,13 @@ class EmberfallGame extends FlameGame with KeyboardEvents {
 
   void setTouchDirection(Offset normalizedDelta) {
     _touchInput.setValues(normalizedDelta.dx, normalizedDelta.dy);
+  }
+
+  Vector2 _safeDirection(Vector2 from, Vector2 to, Vector2 fallback) {
+    final diff = to - from;
+    if (diff.length2 > 0.0001) return diff.normalized();
+    if (fallback.length2 > 0.0001) return fallback.normalized();
+    return Vector2(1, 0);
   }
 
   @override
@@ -236,13 +248,30 @@ class EmberfallGame extends FlameGame with KeyboardEvents {
     _shakeTimer = max(_shakeTimer, duration);
   }
 
+  /// Safely pauses gameplay & BGM when the Android app goes to background.
+  void pauseForBackground() {
+    AudioManager.instance.pauseBgm();
+    _touchInput.setZero();
+    _pressedKeys.clear();
+    if (!runEnded &&
+        !paused &&
+        !overlays.isActive('levelUp') &&
+        !overlays.isActive('chest') &&
+        !overlays.isActive('result')) {
+      pauseEngine();
+      overlays.add('pause');
+    }
+  }
+
   void togglePause() {
     if (runEnded) return;
     if (paused) {
       overlays.remove('pause');
       resumeEngine();
+      AudioManager.instance.resumeBgm();
     } else {
       pauseEngine();
+      AudioManager.instance.pauseBgm();
       overlays.add('pause');
     }
   }
@@ -398,8 +427,8 @@ class EmberfallGame extends FlameGame with KeyboardEvents {
   void _fireEmberBolt(int lvl, bool evolved) {
     final target = _nearestEnemy(maxRange: 440);
     final baseDir = target != null
-        ? (target.position - player.position).normalized()
-        : player.facingDir.normalized();
+        ? _safeDirection(player.position, target.position, player.facingDir)
+        : _safeDirection(Vector2.zero(), player.facingDir, Vector2(1, 0));
 
     final count = evolved ? 5 : min(4, 1 + (lvl ~/ 2));
     final rawDamage = evolved ? 44.0 : (22.0 + (lvl - 1) * 6.5);
@@ -428,9 +457,7 @@ class EmberfallGame extends FlameGame with KeyboardEvents {
   }
 
   void _fireShadowKunai(int lvl, bool evolved) {
-    final baseDir = player.facingDir.length2 > 0.01
-        ? player.facingDir.normalized()
-        : Vector2(1, 0);
+    final baseDir = _safeDirection(Vector2.zero(), player.facingDir, Vector2(1, 0));
     final count = evolved ? 5 : (1 + lvl);
     final rawDamage = evolved ? 42.0 : (24.0 + (lvl - 1) * 5.5);
 
@@ -488,7 +515,7 @@ class EmberfallGame extends FlameGame with KeyboardEvents {
     for (final e in enemies) {
       if (e.isDead || !e.isMounted) continue;
       if (e.position.distanceToSquared(player.position) <= radius * radius) {
-        final kb = (e.position - player.position).normalized();
+        final kb = _safeDirection(player.position, e.position, Vector2(1, 0));
         hitEnemy(e, rawDamage, knockbackDir: kb, knockbackForce: evolved ? 130 : 85);
         e.applyChill(chillDur);
         if (evolved) e.applyStun(0.65);
@@ -520,11 +547,12 @@ class EmberfallGame extends FlameGame with KeyboardEvents {
   }
 
   void fireEnemySpread(Vector2 origin, Vector2 dir, int count, double damage) {
+    final safeDir = _safeDirection(Vector2.zero(), dir, Vector2(1, 0));
     for (int i = 0; i < count; i++) {
       final spread = (i - (count - 1) / 2.0) * 0.26;
       final v = Vector2(
-        dir.x * cos(spread) - dir.y * sin(spread),
-        dir.x * sin(spread) + dir.y * cos(spread),
+        safeDir.x * cos(spread) - safeDir.y * sin(spread),
+        safeDir.x * sin(spread) + safeDir.y * cos(spread),
       );
       world.add(
         ProjectileComponent(
@@ -600,8 +628,7 @@ class EmberfallGame extends FlameGame with KeyboardEvents {
     for (final e in enemies) {
       if (e.isDead || !e.isMounted) continue;
       if (e.position.distanceToSquared(center) <= rSq) {
-        final dir = (e.position - center);
-        final norm = dir.length2 > 0.01 ? dir.normalized() : Vector2(1, 0);
+        final norm = _safeDirection(center, e.position, Vector2(1, 0));
         hitEnemy(e, rawDamage, knockbackDir: norm, knockbackForce: knockback);
       }
     }
@@ -676,7 +703,7 @@ class EmberfallGame extends FlameGame with KeyboardEvents {
     if (activePickups.length > 160 && kind != PickupKind.chest && kind != PickupKind.gold) {
       // Merge excess XP into player directly so frame rate never degrades
       if (kind == PickupKind.xpSmall || kind == PickupKind.xpMedium || kind == PickupKind.xpLarge) {
-        _grantXp(value.toDouble());
+        grantXp(value.toDouble());
         return;
       }
     }
@@ -691,7 +718,7 @@ class EmberfallGame extends FlameGame with KeyboardEvents {
       case PickupKind.xpMedium:
       case PickupKind.xpLarge:
         AudioManager.instance.playSfx('xp', volume: 0.25, throttleMs: 65);
-        _grantXp(pickup.value * saveManager.bonusXpMult);
+        grantXp(pickup.value * saveManager.bonusXpMult);
       case PickupKind.gold:
         final amount = (pickup.value * saveManager.bonusGoldMult * arena.goldMultiplier).round();
         runGold += max(1, amount);
@@ -727,8 +754,18 @@ class EmberfallGame extends FlameGame with KeyboardEvents {
     _syncHud();
   }
 
-  void _grantXp(double amount) {
+  void grantXp(double amount) {
     xp += amount;
+    _checkLevelUp();
+  }
+
+  void _checkLevelUp() {
+    if (runEnded ||
+        overlays.isActive('levelUp') ||
+        overlays.isActive('chest') ||
+        overlays.isActive('result')) {
+      return;
+    }
     if (xp >= xpToNext) {
       xp -= xpToNext;
       level += 1;
@@ -764,8 +801,14 @@ class EmberfallGame extends FlameGame with KeyboardEvents {
       triggerShake(5.0, 0.28);
     }
     overlays.remove('levelUp');
-    resumeEngine();
-    _syncHud();
+
+    // Immediately chain another level-up if accumulated XP overflows multiple levels
+    if (xp >= xpToNext) {
+      _checkLevelUp();
+    } else {
+      resumeEngine();
+      _syncHud();
+    }
   }
 
   void _openTreasureChest() {
@@ -788,8 +831,12 @@ class EmberfallGame extends FlameGame with KeyboardEvents {
   void closeChestOverlay() {
     AudioManager.instance.playSfx('click', volume: 0.35);
     overlays.remove('chest');
-    resumeEngine();
-    _syncHud();
+    if (xp >= xpToNext) {
+      _checkLevelUp();
+    } else {
+      resumeEngine();
+      _syncHud();
+    }
   }
 
   void damagePlayer(double amount) {
@@ -828,7 +875,7 @@ class EmberfallGame extends FlameGame with KeyboardEvents {
   void _triggerVictory() {
     AudioManager.instance.playSfx('victory', volume: 0.55);
     runGold += (120 * arena.goldMultiplier).round();
-    _persistRun(victory: true);
+    persistRunProgress(victory: true);
     pauseEngine();
     overlays.add('result');
     _syncHud();
@@ -841,6 +888,7 @@ class EmberfallGame extends FlameGame with KeyboardEvents {
     overlays.remove('result');
     showBanner('ENDLESS MODE — PUSH YOUR LIMIT!', duration: 2.8);
     resumeEngine();
+    AudioManager.instance.resumeBgm();
     _syncHud();
   }
 
@@ -848,19 +896,28 @@ class EmberfallGame extends FlameGame with KeyboardEvents {
     runEnded = true;
     AudioManager.instance.stopBgm();
     AudioManager.instance.playSfx('game_over', volume: 0.5);
-    _persistRun(victory: victoryAchieved);
+    persistRunProgress(victory: victoryAchieved);
     pauseEngine();
     overlays.add('result');
     _syncHud();
   }
 
-  void _persistRun({required bool victory}) {
+  /// Delta-based persistence: safe to call on Victory, Pause Exit, and Endless Game Over without double-counting!
+  void persistRunProgress({required bool victory}) {
+    final deltaGold = max(0, runGold - _persistedGold);
+    final deltaKills = max(0, kills - _persistedKills);
+    final recordVictory = victory && !_persistedVictory;
+
+    _persistedGold = runGold;
+    _persistedKills = kills;
+    if (recordVictory) _persistedVictory = true;
+
     saveManager.recordRunResult(
-      earnedGold: runGold,
+      earnedGold: deltaGold,
       survivalSeconds: elapsedSeconds.round(),
-      kills: kills,
+      kills: deltaKills,
       levelReached: level,
-      victory: victory,
+      victory: recordVictory,
     );
   }
 
