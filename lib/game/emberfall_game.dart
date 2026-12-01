@@ -1,0 +1,898 @@
+import 'dart:math';
+import 'package:flame/components.dart';
+import 'package:flame/events.dart';
+import 'package:flame/game.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:flutter/services.dart';
+
+import 'components/arena_background.dart';
+import 'components/effects.dart';
+import 'components/enemy.dart';
+import 'components/pickup.dart';
+import 'components/player.dart';
+import 'components/projectile.dart';
+import 'data/arenas_data.dart';
+import 'data/enemies_data.dart';
+import 'data/heroes_data.dart';
+import 'data/weapons_data.dart';
+import 'systems/audio_manager.dart';
+import 'systems/save_manager.dart';
+import 'systems/upgrade_logic.dart';
+import 'systems/wave_director.dart';
+
+class HudSnapshot {
+  final double hp;
+  final double maxHp;
+  final int level;
+  final double xp;
+  final double xpToNext;
+  final int kills;
+  final int gold;
+  final double elapsedSeconds;
+  final bool endlessMode;
+  final String? bossName;
+  final double bossHpPct;
+  final String? bannerText;
+  final bool lowHp;
+
+  const HudSnapshot({
+    required this.hp,
+    required this.maxHp,
+    required this.level,
+    required this.xp,
+    required this.xpToNext,
+    required this.kills,
+    required this.gold,
+    required this.elapsedSeconds,
+    required this.endlessMode,
+    this.bossName,
+    this.bossHpPct = 0,
+    this.bannerText,
+    this.lowHp = false,
+  });
+}
+
+class EmberfallGame extends FlameGame with KeyboardEvents {
+  final SaveManager saveManager;
+  final HeroDef hero;
+  final ArenaDef arena;
+  final VoidCallback onExitToMenu;
+
+  late PlayerBuild build;
+  late WaveDirector waveDirector;
+  late PlayerComponent player;
+  late OrbitalRingComponent orbitalRing;
+
+  final Random _rng = Random();
+  final List<EnemyComponent> activeEnemies = [];
+  final List<PickupComponent> activePickups = [];
+
+  final Vector2 _touchInput = Vector2.zero();
+  final Set<LogicalKeyboardKey> _pressedKeys = {};
+
+  double hp = 100;
+  int level = 1;
+  double xp = 0;
+  double xpToNext = 30;
+  int kills = 0;
+  int runGold = 0;
+  double elapsedSeconds = 0;
+  int remainingRevives = 0;
+  bool runEnded = false;
+  bool victoryAchieved = false;
+
+  final Vector2 _camPos = Vector2.zero();
+  double _spawnTimer = 0.15;
+  double _shakeTimer = 0;
+  double _shakeIntensity = 0;
+  double _bannerTimer = 0;
+  String? _bannerText;
+  double _hudSyncTimer = 0;
+
+  final Map<WeaponId, double> _weaponTimers = {};
+
+  List<UpgradeOption> pendingChoices = [];
+  List<UpgradeOption> chestRewards = [];
+
+  final ValueNotifier<HudSnapshot> hudNotifier = ValueNotifier(
+    const HudSnapshot(
+      hp: 100,
+      maxHp: 100,
+      level: 1,
+      xp: 0,
+      xpToNext: 30,
+      kills: 0,
+      gold: 0,
+      elapsedSeconds: 0,
+      endlessMode: false,
+    ),
+  );
+
+  WeaponId get orbitalWeaponId => WeaponId.orbitalRunes;
+
+  EmberfallGame({
+    required this.saveManager,
+    required this.hero,
+    required this.arena,
+    required this.onExitToMenu,
+  });
+
+  Vector2 get moveInput {
+    final v = Vector2.copy(_touchInput);
+    if (_pressedKeys.contains(LogicalKeyboardKey.keyW) ||
+        _pressedKeys.contains(LogicalKeyboardKey.arrowUp)) {
+      v.y -= 1;
+    }
+    if (_pressedKeys.contains(LogicalKeyboardKey.keyS) ||
+        _pressedKeys.contains(LogicalKeyboardKey.arrowDown)) {
+      v.y += 1;
+    }
+    if (_pressedKeys.contains(LogicalKeyboardKey.keyA) ||
+        _pressedKeys.contains(LogicalKeyboardKey.arrowLeft)) {
+      v.x -= 1;
+    }
+    if (_pressedKeys.contains(LogicalKeyboardKey.keyD) ||
+        _pressedKeys.contains(LogicalKeyboardKey.arrowRight)) {
+      v.x += 1;
+    }
+    return v;
+  }
+
+  void setTouchDirection(Offset normalizedDelta) {
+    _touchInput.setValues(normalizedDelta.dx, normalizedDelta.dy);
+  }
+
+  @override
+  Color backgroundColor() => arena.bgColor;
+
+  @override
+  Future<void> onLoad() async {
+    await super.onLoad();
+
+    await images.loadAll([
+      'hero_kael.png',
+      'hero_lyra.png',
+      'hero_vex.png',
+      'enemy_slime.png',
+      'enemy_bat.png',
+      'enemy_skeleton.png',
+      'enemy_goblin.png',
+      'enemy_mage.png',
+      'enemy_golem.png',
+      'enemy_miniboss.png',
+      'enemy_boss.png',
+      'xp_gem_small.png',
+      'xp_gem_medium.png',
+      'xp_gem_large.png',
+      'gold_coin.png',
+      'heart_pickup.png',
+      'magnet_pickup.png',
+      'chest.png',
+      'proj_ember.png',
+      'proj_orbital.png',
+      'proj_kunai.png',
+      'proj_enemy_orb.png',
+      arena.tileAsset,
+      arena.altTileAsset,
+    ]);
+
+    build = PlayerBuild(
+      hero: hero,
+      metaMaxHpBonus: saveManager.bonusMaxHp,
+      metaDamageBonus: saveManager.bonusDamageMult,
+      metaSpeedBonus: saveManager.bonusSpeedMult,
+    );
+    waveDirector = WaveDirector(arenaDifficulty: arena.difficultyMultiplier);
+    hp = build.maxHp;
+    remainingRevives = saveManager.bonusRevives;
+
+    world.add(ArenaBackground(arena: arena));
+    player = PlayerComponent(spriteAsset: hero.spriteAsset);
+    orbitalRing = OrbitalRingComponent();
+    world.add(player);
+    world.add(orbitalRing);
+
+    camera.viewfinder.anchor = Anchor.center;
+    _camPos.setFrom(player.position);
+    camera.viewfinder.position = _camPos.clone();
+
+    // Immediate opening skirmish wave for snappy first-second action
+    for (int i = 0; i < 4; i++) {
+      _spawnEnemy(i.isEven ? EnemyKind.slime : EnemyKind.bat, arena.difficultyMultiplier);
+    }
+
+    showBanner('SURVIVE 05:00 — ${arena.name.toUpperCase()}', duration: 2.8);
+    AudioManager.instance.startBgm();
+    _syncHud();
+  }
+
+  @override
+  KeyEventResult onKeyEvent(
+    KeyEvent event,
+    Set<LogicalKeyboardKey> keysPressed,
+  ) {
+    _pressedKeys
+      ..clear()
+      ..addAll(keysPressed);
+    if (event is KeyDownEvent && event.logicalKey == LogicalKeyboardKey.escape) {
+      if (!overlays.isActive('levelUp') &&
+          !overlays.isActive('chest') &&
+          !overlays.isActive('result')) {
+        togglePause();
+      }
+      return KeyEventResult.handled;
+    }
+    return KeyEventResult.handled;
+  }
+
+  void showBanner(String message, {double duration = 2.6}) {
+    _bannerText = message;
+    _bannerTimer = duration;
+    _syncHud();
+  }
+
+  void triggerShake(double intensity, double duration) {
+    _shakeIntensity = max(_shakeIntensity, intensity);
+    _shakeTimer = max(_shakeTimer, duration);
+  }
+
+  void togglePause() {
+    if (runEnded) return;
+    if (paused) {
+      overlays.remove('pause');
+      resumeEngine();
+    } else {
+      pauseEngine();
+      overlays.add('pause');
+    }
+  }
+
+  @override
+  void update(double dt) {
+    super.update(dt);
+    if (runEnded) return;
+    final clampedDt = dt.clamp(0.0, 0.05);
+
+    elapsedSeconds += clampedDt;
+
+    // Passive HP regeneration
+    if (build.hpRegenPerSecond > 0 && hp < build.maxHp) {
+      hp = min(build.maxHp, hp + build.hpRegenPerSecond * clampedDt);
+    }
+
+    // Smooth camera tracking + screen shake (must use setter in Flame 1.38+)
+    _camPos.lerp(player.position, min(1.0, clampedDt * 10.0));
+    final shakeOffset = Vector2.zero();
+    if (_shakeTimer > 0) {
+      _shakeTimer -= clampedDt;
+      shakeOffset.setValues(
+        (_rng.nextDouble() - 0.5) * 2 * _shakeIntensity,
+        (_rng.nextDouble() - 0.5) * 2 * _shakeIntensity,
+      );
+      if (_shakeTimer <= 0) _shakeIntensity = 0;
+    }
+    camera.viewfinder.position = _camPos + shakeOffset;
+
+    if (_bannerTimer > 0) {
+      _bannerTimer -= clampedDt;
+      if (_bannerTimer <= 0) {
+        _bannerText = null;
+      }
+    }
+
+    // Prune dead references cleanly
+    activeEnemies.removeWhere((e) => !e.isMounted || e.isDead);
+    activePickups.removeWhere((p) => !p.isMounted);
+
+    // Wave spawning & boss milestones
+    _updateSpawning(clampedDt);
+
+    // Active auto-attacking weapons
+    _updateWeapons(clampedDt);
+
+    // Throttled HUD sync
+    _hudSyncTimer += clampedDt;
+    if (_hudSyncTimer >= 0.08) {
+      _hudSyncTimer = 0;
+      _syncHud();
+    }
+  }
+
+  void _updateSpawning(double dt) {
+    final milestone = waveDirector.pollMilestoneSpawn(elapsedSeconds);
+    final plan = waveDirector.planForTime(elapsedSeconds);
+
+    if (milestone != null) {
+      _spawnEnemy(milestone, plan.hpScale);
+      AudioManager.instance.playSfx('boss_warn', volume: 0.6, throttleMs: 500);
+      triggerShake(7.0, 0.45);
+      if (milestone == EnemyKind.finalBoss) {
+        showBanner('CRIMSON DREADLORD AWAKENS!', duration: 3.5);
+      } else {
+        showBanner('ELITE MINI-BOSS APPROACHES!', duration: 3.0);
+      }
+    }
+
+    _spawnTimer -= dt;
+    if (_spawnTimer <= 0 && activeEnemies.length < plan.maxActiveEnemies) {
+      _spawnTimer = plan.spawnInterval;
+      final batch = elapsedSeconds > 120 ? 2 : 1;
+      for (int i = 0; i < batch; i++) {
+        if (activeEnemies.length >= plan.maxActiveEnemies) break;
+        final kind = waveDirector.pickEnemy(elapsedSeconds, _rng);
+        _spawnEnemy(kind, plan.hpScale);
+      }
+    }
+  }
+
+  Vector2 _randomRingPosition(double minDist, double maxDist) {
+    final angle = _rng.nextDouble() * pi * 2;
+    final dist = minDist + _rng.nextDouble() * (maxDist - minDist);
+    return Vector2(
+      player.position.x + cos(angle) * dist,
+      player.position.y + sin(angle) * dist,
+    );
+  }
+
+  void _spawnEnemy(EnemyKind kind, double hpScale) {
+    final def = kEnemies[kind]!;
+    final pos = _randomRingPosition(280, 390);
+    final enemy = EnemyComponent(position: pos, def: def, hpScale: hpScale);
+    activeEnemies.add(enemy);
+    world.add(enemy);
+  }
+
+  void repositionFarEnemy(EnemyComponent enemy) {
+    enemy.position.setFrom(_randomRingPosition(290, 380));
+  }
+
+  EnemyComponent? _nearestEnemy({double maxRange = 460}) {
+    EnemyComponent? best;
+    double bestDistSq = maxRange * maxRange;
+    for (final e in activeEnemies) {
+      if (e.isDead || !e.isMounted) continue;
+      final dSq = player.position.distanceToSquared(e.position);
+      if (dSq < bestDistSq) {
+        bestDistSq = dSq;
+        best = e;
+      }
+    }
+    return best;
+  }
+
+  void _updateWeapons(double dt) {
+    for (final entry in build.weaponLevels.entries) {
+      final id = entry.key;
+      final lvl = entry.value;
+      if (id == WeaponId.orbitalRunes || lvl <= 0) continue;
+
+      final evolved = build.isEvolved(id);
+      final def = kWeapons[id]!;
+      final remaining = (_weaponTimers[id] ?? 0.15) - dt;
+      if (remaining > 0) {
+        _weaponTimers[id] = remaining;
+        continue;
+      }
+
+      double cd = def.baseCooldown * build.cooldownMultiplier;
+      if (evolved) cd *= 0.72;
+      _weaponTimers[id] = cd;
+
+      switch (id) {
+        case WeaponId.emberBolt:
+          _fireEmberBolt(lvl, evolved);
+        case WeaponId.arcLightning:
+          _fireArcLightning(lvl, evolved);
+        case WeaponId.frostNova:
+          _fireFrostNova(lvl, evolved);
+        case WeaponId.shadowKunai:
+          _fireShadowKunai(lvl, evolved);
+        case WeaponId.holyGround:
+          _fireHolyGround(lvl, evolved);
+        case WeaponId.orbitalRunes:
+          break;
+      }
+    }
+  }
+
+  void _fireEmberBolt(int lvl, bool evolved) {
+    final target = _nearestEnemy(maxRange: 440);
+    final baseDir = target != null
+        ? (target.position - player.position).normalized()
+        : player.facingDir.normalized();
+
+    final count = evolved ? 5 : min(4, 1 + (lvl ~/ 2));
+    final rawDamage = evolved ? 44.0 : (22.0 + (lvl - 1) * 6.5);
+    final speed = evolved ? 370.0 : 300.0;
+
+    for (int i = 0; i < count; i++) {
+      final spread = (i - (count - 1) / 2.0) * 0.16;
+      final dir = Vector2(
+        baseDir.x * cos(spread) - baseDir.y * sin(spread),
+        baseDir.x * sin(spread) + baseDir.y * cos(spread),
+      );
+      world.add(
+        ProjectileComponent(
+          position: player.position.clone(),
+          velocity: dir * speed,
+          damage: rawDamage,
+          isPlayerProjectile: true,
+          spriteAsset: 'proj_ember.png',
+          hitRadius: evolved ? 14 : 11,
+          remainingPierce: evolved ? 3 : 1,
+          explosive: evolved,
+        ),
+      );
+    }
+    AudioManager.instance.playSfx('shoot', volume: 0.28, throttleMs: 110);
+  }
+
+  void _fireShadowKunai(int lvl, bool evolved) {
+    final baseDir = player.facingDir.length2 > 0.01
+        ? player.facingDir.normalized()
+        : Vector2(1, 0);
+    final count = evolved ? 5 : (1 + lvl);
+    final rawDamage = evolved ? 42.0 : (24.0 + (lvl - 1) * 5.5);
+
+    for (int i = 0; i < count; i++) {
+      final spread = (i - (count - 1) / 2.0) * (evolved ? 0.14 : 0.11);
+      final dir = Vector2(
+        baseDir.x * cos(spread) - baseDir.y * sin(spread),
+        baseDir.x * sin(spread) + baseDir.y * cos(spread),
+      );
+      world.add(
+        ProjectileComponent(
+          position: player.position.clone(),
+          velocity: dir * 420,
+          damage: rawDamage,
+          isPlayerProjectile: true,
+          spriteAsset: 'proj_kunai.png',
+          hitRadius: 10,
+          remainingPierce: evolved ? 5 : (2 + lvl ~/ 2),
+          lifetime: 1.5,
+        ),
+      );
+    }
+    AudioManager.instance.playSfx('shoot', volume: 0.25, throttleMs: 110);
+  }
+
+  void _fireArcLightning(int lvl, bool evolved) {
+    final inRange = activeEnemies
+        .where((e) => !e.isDead && e.position.distanceToSquared(player.position) <= 340 * 340)
+        .toList();
+    if (inRange.isEmpty) return;
+
+    inRange.shuffle(_rng);
+    final strikes = evolved ? 6 : (1 + lvl);
+    final rawDamage = evolved ? 68.0 : (32.0 + (lvl - 1) * 9.0);
+
+    for (int i = 0; i < min(strikes, inRange.length); i++) {
+      final enemy = inRange[i];
+      world.add(LightningBoltEffect(targetPosition: enemy.position.clone(), evolved: evolved));
+      hitEnemy(enemy, rawDamage, knockbackForce: 20);
+      enemy.applyStun(evolved ? 0.75 : 0.35);
+      if (evolved) {
+        damageEnemiesInRadius(enemy.position, 55, rawDamage * 0.55, knockback: 35);
+      }
+    }
+    AudioManager.instance.playSfx('lightning', volume: 0.36, throttleMs: 160);
+  }
+
+  void _fireFrostNova(int lvl, bool evolved) {
+    final radius = evolved ? 175.0 : (92.0 + (lvl - 1) * 16.0);
+    final rawDamage = evolved ? 52.0 : (22.0 + (lvl - 1) * 7.0);
+    final chillDur = evolved ? 3.5 : (1.6 + lvl * 0.25);
+
+    world.add(FrostNovaEffect(position: player.position.clone(), maxRadius: radius, evolved: evolved));
+    final enemies = List<EnemyComponent>.from(activeEnemies);
+    for (final e in enemies) {
+      if (e.isDead || !e.isMounted) continue;
+      if (e.position.distanceToSquared(player.position) <= radius * radius) {
+        final kb = (e.position - player.position).normalized();
+        hitEnemy(e, rawDamage, knockbackDir: kb, knockbackForce: evolved ? 130 : 85);
+        e.applyChill(chillDur);
+        if (evolved) e.applyStun(0.65);
+      }
+    }
+    AudioManager.instance.playSfx('frost', volume: 0.38, throttleMs: 220);
+  }
+
+  void _fireHolyGround(int lvl, bool evolved) {
+    final zones = evolved ? 2 : 1;
+    final radius = evolved ? 90.0 : (54.0 + (lvl - 1) * 8.5);
+    final tickDmg = evolved ? 28.0 : (13.0 + (lvl - 1) * 4.0);
+
+    for (int i = 0; i < zones; i++) {
+      final target = _nearestEnemy(maxRange: 250);
+      final pos = (i == 0 && target != null)
+          ? target.position.clone()
+          : player.position +
+              Vector2((_rng.nextDouble() - 0.5) * 150, (_rng.nextDouble() - 0.5) * 150);
+      world.add(
+        HolyGroundZone(
+          position: pos,
+          radius: radius,
+          tickDamage: tickDmg,
+          evolved: evolved,
+        ),
+      );
+    }
+  }
+
+  void fireEnemySpread(Vector2 origin, Vector2 dir, int count, double damage) {
+    for (int i = 0; i < count; i++) {
+      final spread = (i - (count - 1) / 2.0) * 0.26;
+      final v = Vector2(
+        dir.x * cos(spread) - dir.y * sin(spread),
+        dir.x * sin(spread) + dir.y * cos(spread),
+      );
+      world.add(
+        ProjectileComponent(
+          position: origin.clone(),
+          velocity: v * 175,
+          damage: damage,
+          isPlayerProjectile: false,
+          spriteAsset: 'proj_enemy_orb.png',
+          hitRadius: 8,
+          lifetime: 3.0,
+        ),
+      );
+    }
+  }
+
+  void fireBossRing(Vector2 origin, double damage) {
+    const bullets = 10;
+    final offset = _rng.nextDouble() * pi * 2;
+    for (int i = 0; i < bullets; i++) {
+      final a = offset + (pi * 2 / bullets) * i;
+      world.add(
+        ProjectileComponent(
+          position: origin.clone(),
+          velocity: Vector2(cos(a), sin(a)) * 165,
+          damage: damage,
+          isPlayerProjectile: false,
+          spriteAsset: 'proj_enemy_orb.png',
+          hitRadius: 9,
+          lifetime: 3.4,
+        ),
+      );
+    }
+  }
+
+  void hitEnemy(
+    EnemyComponent enemy,
+    double rawDamage, {
+    Vector2? knockbackDir,
+    double knockbackForce = 70,
+  }) {
+    if (enemy.isDead || !enemy.isMounted) return;
+    final rolled = build.rollDamage(rawDamage, _rng);
+    enemy.applyHit(
+      damage: rolled.damage,
+      knockbackDir: knockbackDir,
+      knockbackForce: knockbackForce,
+    );
+
+    if (rolled.isCrit) {
+      AudioManager.instance.playSfx('crit', volume: 0.34, throttleMs: 80);
+    } else {
+      AudioManager.instance.playSfx('hit', volume: 0.22, throttleMs: 65);
+    }
+
+    world.add(
+      FloatingTextComponent(
+        position: enemy.position + Vector2((_rng.nextDouble() - 0.5) * 14, -14),
+        text: '${rolled.damage.round()}${rolled.isCrit ? "!" : ""}',
+        color: rolled.isCrit ? const Color(0xFFFFD444) : Colors.white,
+        fontSize: rolled.isCrit ? 16 : 12,
+      ),
+    );
+  }
+
+  void damageEnemiesInRadius(
+    Vector2 center,
+    double radius,
+    double rawDamage, {
+    double knockback = 60,
+  }) {
+    final rSq = radius * radius;
+    final enemies = List<EnemyComponent>.from(activeEnemies);
+    for (final e in enemies) {
+      if (e.isDead || !e.isMounted) continue;
+      if (e.position.distanceToSquared(center) <= rSq) {
+        final dir = (e.position - center);
+        final norm = dir.length2 > 0.01 ? dir.normalized() : Vector2(1, 0);
+        hitEnemy(e, rawDamage, knockbackDir: norm, knockbackForce: knockback);
+      }
+    }
+  }
+
+  void spawnExplosion(Vector2 position) {
+    world.add(
+      PixelParticleBurst(
+        position: position.clone(),
+        primaryColor: const Color(0xFFF67E24),
+        secondaryColor: const Color(0xFFFFD444),
+        count: 10,
+        speed: 140,
+      ),
+    );
+  }
+
+  void onEnemyKilled(EnemyComponent enemy) {
+    kills += 1;
+    world.add(
+      PixelParticleBurst(
+        position: enemy.position.clone(),
+        primaryColor: enemy.def.isBoss
+            ? const Color(0xFFFF3855)
+            : const Color(0xFFF67E24),
+        secondaryColor: const Color(0xFFFFD444),
+        count: enemy.def.isBoss ? 26 : (enemy.def.isMiniBoss ? 16 : 7),
+        speed: enemy.def.isBoss ? 200 : 105,
+      ),
+    );
+
+    if (enemy.def.isMiniBoss) {
+      _spawnPickup(enemy.position.clone(), PickupKind.chest, value: 1);
+      _spawnPickup(enemy.position + Vector2(16, 0), PickupKind.gold, value: 25);
+      triggerShake(6.0, 0.3);
+      return;
+    }
+
+    if (enemy.def.isBoss) {
+      _spawnPickup(enemy.position.clone(), PickupKind.gold, value: 120);
+      triggerShake(10.0, 0.6);
+      if (!victoryAchieved) {
+        victoryAchieved = true;
+        _triggerVictory();
+      } else {
+        // Endless mode boss drops a chest!
+        _spawnPickup(enemy.position + Vector2(-14, 0), PickupKind.chest, value: 1);
+      }
+      return;
+    }
+
+    // Standard drops
+    final gemKind = enemy.def.xpValue >= 20
+        ? PickupKind.xpLarge
+        : (enemy.def.xpValue >= 10 ? PickupKind.xpMedium : PickupKind.xpSmall);
+    _spawnPickup(enemy.position.clone(), gemKind, value: enemy.def.xpValue);
+
+    if (_rng.nextDouble() < enemy.def.goldDropChance) {
+      _spawnPickup(
+        enemy.position + Vector2((_rng.nextDouble() - 0.5) * 18, 6),
+        PickupKind.gold,
+        value: 5 + _rng.nextInt(6),
+      );
+    } else if (_rng.nextDouble() < 0.015) {
+      _spawnPickup(enemy.position.clone(), PickupKind.heart, value: 30);
+    } else if (_rng.nextDouble() < 0.008) {
+      _spawnPickup(enemy.position.clone(), PickupKind.magnet, value: 1);
+    }
+  }
+
+  void _spawnPickup(Vector2 pos, PickupKind kind, {required int value}) {
+    if (activePickups.length > 160 && kind != PickupKind.chest && kind != PickupKind.gold) {
+      // Merge excess XP into player directly so frame rate never degrades
+      if (kind == PickupKind.xpSmall || kind == PickupKind.xpMedium || kind == PickupKind.xpLarge) {
+        _grantXp(value.toDouble());
+        return;
+      }
+    }
+    final p = PickupComponent(position: pos, kind: kind, value: value);
+    activePickups.add(p);
+    world.add(p);
+  }
+
+  void collectPickup(PickupComponent pickup) {
+    switch (pickup.kind) {
+      case PickupKind.xpSmall:
+      case PickupKind.xpMedium:
+      case PickupKind.xpLarge:
+        AudioManager.instance.playSfx('xp', volume: 0.25, throttleMs: 65);
+        _grantXp(pickup.value * saveManager.bonusXpMult);
+      case PickupKind.gold:
+        final amount = (pickup.value * saveManager.bonusGoldMult * arena.goldMultiplier).round();
+        runGold += max(1, amount);
+        AudioManager.instance.playSfx('coin', volume: 0.30, throttleMs: 75);
+        world.add(
+          FloatingTextComponent(
+            position: player.position + Vector2(0, -24),
+            text: '+${max(1, amount)}g',
+            color: const Color(0xFFFFD444),
+            fontSize: 12,
+          ),
+        );
+      case PickupKind.heart:
+        hp = min(build.maxHp, hp + pickup.value);
+        AudioManager.instance.playSfx('xp', volume: 0.35);
+        world.add(
+          FloatingTextComponent(
+            position: player.position + Vector2(0, -24),
+            text: '+${pickup.value} HP',
+            color: const Color(0xFF44C454),
+            fontSize: 13,
+          ),
+        );
+      case PickupKind.magnet:
+        AudioManager.instance.playSfx('level_up', volume: 0.35);
+        showBanner('ARCANE MAGNET ACTIVATED!', duration: 1.8);
+        for (final p in activePickups) {
+          if (p.kind != PickupKind.chest) p.magnetized = true;
+        }
+      case PickupKind.chest:
+        _openTreasureChest();
+    }
+    _syncHud();
+  }
+
+  void _grantXp(double amount) {
+    xp += amount;
+    if (xp >= xpToNext) {
+      xp -= xpToNext;
+      level += 1;
+      xpToNext = (xpToNext * 1.24 + 14).roundToDouble();
+      AudioManager.instance.playSfx('level_up', volume: 0.45, throttleMs: 150);
+      world.add(
+        PixelParticleBurst(
+          position: player.position.clone(),
+          primaryColor: const Color(0xFF5CE1E6),
+          secondaryColor: const Color(0xFFFFD444),
+          count: 14,
+          speed: 140,
+        ),
+      );
+      pendingChoices = build.generateChoices(_rng, count: 3);
+      pauseEngine();
+      overlays.add('levelUp');
+      _syncHud();
+    }
+  }
+
+  void selectUpgrade(UpgradeOption option) {
+    AudioManager.instance.playSfx('click', volume: 0.35);
+    final heal = build.applyUpgrade(option);
+    if (option.kind == UpgradeOptionKind.healGold) {
+      runGold += 25;
+    }
+    if (heal > 0) {
+      hp = min(build.maxHp, hp + heal);
+    }
+    if (option.kind == UpgradeOptionKind.evolution) {
+      showBanner('EVOLVED: ${option.title.toUpperCase()}!', duration: 2.6);
+      triggerShake(5.0, 0.28);
+    }
+    overlays.remove('levelUp');
+    resumeEngine();
+    _syncHud();
+  }
+
+  void _openTreasureChest() {
+    AudioManager.instance.playSfx('chest', volume: 0.5);
+    final count = _rng.nextDouble() < 0.35 ? 3 : 2;
+    chestRewards = [];
+    for (int i = 0; i < count; i++) {
+      final pick = build.generateChoices(_rng, count: 1).first;
+      final heal = build.applyUpgrade(pick);
+      if (pick.kind == UpgradeOptionKind.healGold) runGold += 25;
+      if (heal > 0) hp = min(build.maxHp, hp + heal);
+      chestRewards.add(pick);
+    }
+    runGold += 35;
+    pauseEngine();
+    overlays.add('chest');
+    _syncHud();
+  }
+
+  void closeChestOverlay() {
+    AudioManager.instance.playSfx('click', volume: 0.35);
+    overlays.remove('chest');
+    resumeEngine();
+    _syncHud();
+  }
+
+  void damagePlayer(double amount) {
+    if (runEnded || player.invulnTimer > 0) return;
+    hp -= amount;
+    player.invulnTimer = 0.55;
+    AudioManager.instance.playSfx('hurt', volume: 0.45, throttleMs: 120);
+    triggerShake(5.5, 0.22);
+
+    world.add(
+      FloatingTextComponent(
+        position: player.position + Vector2(0, -24),
+        text: '-${amount.round()}',
+        color: const Color(0xFFFF3855),
+        fontSize: 14,
+      ),
+    );
+
+    if (hp <= 0) {
+      if (remainingRevives > 0) {
+        remainingRevives -= 1;
+        hp = build.maxHp * 0.6;
+        player.invulnTimer = 2.2;
+        AudioManager.instance.playSfx('level_up', volume: 0.55);
+        showBanner('SECOND WIND REVIVE!', duration: 2.5);
+        triggerShake(8.0, 0.4);
+        damageEnemiesInRadius(player.position, 220, 80, knockback: 220);
+      } else {
+        hp = 0;
+        _triggerGameOver();
+      }
+    }
+    _syncHud();
+  }
+
+  void _triggerVictory() {
+    AudioManager.instance.playSfx('victory', volume: 0.55);
+    runGold += (120 * arena.goldMultiplier).round();
+    _persistRun(victory: true);
+    pauseEngine();
+    overlays.add('result');
+    _syncHud();
+  }
+
+  void continueEndlessMode() {
+    AudioManager.instance.playSfx('click', volume: 0.4);
+    waveDirector.endlessMode = true;
+    hp = build.maxHp;
+    overlays.remove('result');
+    showBanner('ENDLESS MODE — PUSH YOUR LIMIT!', duration: 2.8);
+    resumeEngine();
+    _syncHud();
+  }
+
+  void _triggerGameOver() {
+    runEnded = true;
+    AudioManager.instance.stopBgm();
+    AudioManager.instance.playSfx('game_over', volume: 0.5);
+    _persistRun(victory: victoryAchieved);
+    pauseEngine();
+    overlays.add('result');
+    _syncHud();
+  }
+
+  void _persistRun({required bool victory}) {
+    saveManager.recordRunResult(
+      earnedGold: runGold,
+      survivalSeconds: elapsedSeconds.round(),
+      kills: kills,
+      levelReached: level,
+      victory: victory,
+    );
+  }
+
+  void _syncHud() {
+    EnemyComponent? activeBoss;
+    for (final e in activeEnemies) {
+      if (!e.isDead && (e.def.isBoss || e.def.isMiniBoss)) {
+        activeBoss = e;
+        if (e.def.isBoss) break;
+      }
+    }
+
+    hudNotifier.value = HudSnapshot(
+      hp: hp.clamp(0, build.maxHp),
+      maxHp: build.maxHp,
+      level: level,
+      xp: xp,
+      xpToNext: xpToNext,
+      kills: kills,
+      gold: runGold,
+      elapsedSeconds: elapsedSeconds,
+      endlessMode: waveDirector.endlessMode,
+      bossName: activeBoss?.def.name,
+      bossHpPct: activeBoss != null ? (activeBoss.hp / activeBoss.maxHp).clamp(0.0, 1.0) : 0,
+      bannerText: _bannerText,
+      lowHp: hp / build.maxHp <= 0.30,
+    );
+  }
+
+  @override
+  void onRemove() {
+    hudNotifier.dispose();
+    super.onRemove();
+  }
+}

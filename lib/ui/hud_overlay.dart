@@ -1,0 +1,285 @@
+import 'package:material_ui/material_ui.dart';
+import '../game/data/passives_data.dart';
+import '../game/data/weapons_data.dart';
+import '../game/emberfall_game.dart';
+import 'pixel_theme.dart';
+
+class HudOverlay extends StatelessWidget {
+  final EmberfallGame game;
+
+  const HudOverlay({super.key, required this.game});
+
+  @override
+  Widget build(BuildContext context) {
+    return ValueListenableBuilder<HudSnapshot>(
+      valueListenable: game.hudNotifier,
+      builder: (context, hud, _) {
+        final xpPct = (hud.xp / hud.xpToNext).clamp(0.0, 1.0);
+        return IgnorePointer(
+          ignoring: false,
+          child: Stack(
+            children: [
+              // Subtle red danger border when HP is critical
+              if (hud.lowHp)
+                IgnorePointer(
+                  child: Container(
+                    decoration: BoxDecoration(
+                      border: Border.all(
+                        color: PixelColors.crimson.withValues(alpha: 0.55),
+                        width: 6,
+                      ),
+                    ),
+                  ),
+                ),
+
+              SafeArea(
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(10, 6, 10, 0),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      // Full-width crisp XP bar
+                      Container(
+                        height: 14,
+                        decoration: BoxDecoration(
+                          color: PixelColors.borderDark,
+                          border: Border.all(color: PixelColors.borderLight, width: 2),
+                        ),
+                        child: Stack(
+                          children: [
+                            FractionallySizedBox(
+                              widthFactor: xpPct,
+                              child: Container(
+                                decoration: const BoxDecoration(
+                                  gradient: LinearGradient(
+                                    colors: [Color(0xFF2B8ED8), PixelColors.cyan],
+                                  ),
+                                ),
+                              ),
+                            ),
+                            Center(
+                              child: Text(
+                                'LV ${hud.level}',
+                                style: pixelText(size: 9, letterSpacing: 1.2),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+
+                      // Top stats strip: Kills | Timer | Gold + Pause
+                      Row(
+                        children: [
+                          _StatChip(
+                            icon: Icons.whatshot,
+                            iconColor: PixelColors.ember,
+                            text: '${hud.kills}',
+                          ),
+                          const SizedBox(width: 6),
+                          _StatChip(
+                            icon: Icons.monetization_on,
+                            iconColor: PixelColors.gold,
+                            text: '${hud.gold}',
+                          ),
+                          const Spacer(),
+                          Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
+                            decoration: BoxDecoration(
+                              color: PixelColors.panelDark.withValues(alpha: 0.9),
+                              border: Border.all(
+                                color: hud.endlessMode ? PixelColors.violet : PixelColors.gold,
+                                width: 2,
+                              ),
+                            ),
+                            child: Text(
+                              hud.endlessMode
+                                  ? '∞ ${formatTime(hud.elapsedSeconds)}'
+                                  : formatTime(hud.elapsedSeconds),
+                              style: pixelText(
+                                size: 15,
+                                color: hud.endlessMode ? PixelColors.cyan : PixelColors.gold,
+                              ),
+                            ),
+                          ),
+                          const Spacer(),
+                          GestureDetector(
+                            onTap: game.togglePause,
+                            child: Container(
+                              width: 36,
+                              height: 34,
+                              decoration: BoxDecoration(
+                                color: PixelColors.panelDark.withValues(alpha: 0.92),
+                                border: Border.all(color: PixelColors.borderLight, width: 2),
+                              ),
+                              child: const Icon(
+                                Icons.pause,
+                                color: PixelColors.textPrimary,
+                                size: 20,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+
+                      const SizedBox(height: 6),
+
+                      // Compact active Weapons & Passives slot row
+                      Align(
+                        alignment: Alignment.centerLeft,
+                        child: Wrap(
+                          spacing: 4,
+                          runSpacing: 4,
+                          children: [
+                            ...game.build.weaponLevels.entries.map((e) {
+                              final def = kWeapons[e.key]!;
+                              final evolved = game.build.isEvolved(e.key);
+                              return _SlotBadge(
+                                asset: def.iconAsset,
+                                badge: evolved ? '★' : '${e.value}',
+                                borderColor: evolved ? PixelColors.gold : def.accentColor,
+                              );
+                            }),
+                            ...game.build.passiveLevels.entries.map((e) {
+                              final def = kPassives[e.key]!;
+                              return _SlotBadge(
+                                asset: def.iconAsset,
+                                badge: '${e.value}',
+                                borderColor: PixelColors.borderLight,
+                              );
+                            }),
+                          ],
+                        ),
+                      ),
+
+                      // Boss HP bar
+                      if (hud.bossName != null) ...[
+                        const SizedBox(height: 10),
+                        Container(
+                          width: double.infinity,
+                          padding: const EdgeInsets.all(6),
+                          decoration: BoxDecoration(
+                            color: PixelColors.panelDark.withValues(alpha: 0.92),
+                            border: Border.all(color: PixelColors.crimson, width: 2),
+                          ),
+                          child: Column(
+                            children: [
+                              Text(
+                                hud.bossName!.toUpperCase(),
+                                style: pixelText(size: 11, color: PixelColors.gold),
+                              ),
+                              const SizedBox(height: 4),
+                              Container(
+                                height: 10,
+                                color: Colors.black,
+                                child: FractionallySizedBox(
+                                  alignment: Alignment.centerLeft,
+                                  widthFactor: hud.bossHpPct,
+                                  child: Container(color: PixelColors.crimson),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+
+                      // Event Announcement Banner
+                      if (hud.bannerText != null) ...[
+                        const SizedBox(height: 16),
+                        IgnorePointer(
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
+                            decoration: BoxDecoration(
+                              color: PixelColors.bgDeep.withValues(alpha: 0.88),
+                              border: Border.all(color: PixelColors.gold, width: 2),
+                            ),
+                            child: Text(
+                              hud.bannerText!,
+                              textAlign: TextAlign.center,
+                              style: pixelText(size: 12, color: PixelColors.gold),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+}
+
+class _StatChip extends StatelessWidget {
+  final IconData icon;
+  final Color iconColor;
+  final String text;
+
+  const _StatChip({
+    required this.icon,
+    required this.iconColor,
+    required this.text,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 4),
+      decoration: BoxDecoration(
+        color: PixelColors.panelDark.withValues(alpha: 0.88),
+        border: Border.all(color: PixelColors.borderLight, width: 1.5),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, size: 14, color: iconColor),
+          const SizedBox(width: 4),
+          Text(text, style: pixelText(size: 11)),
+        ],
+      ),
+    );
+  }
+}
+
+class _SlotBadge extends StatelessWidget {
+  final String asset;
+  final String badge;
+  final Color borderColor;
+
+  const _SlotBadge({
+    required this.asset,
+    required this.badge,
+    required this.borderColor,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: 28,
+      height: 28,
+      decoration: BoxDecoration(
+        color: PixelColors.bgDeep.withValues(alpha: 0.9),
+        border: Border.all(color: borderColor, width: 1.8),
+      ),
+      child: Stack(
+        children: [
+          Center(child: PixelSpriteIcon(assetName: asset, size: 22)),
+          Positioned(
+            right: 1,
+            bottom: 0,
+            child: Text(
+              badge,
+              style: pixelText(
+                size: 9,
+                color: badge == '★' ? PixelColors.gold : PixelColors.textPrimary,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
