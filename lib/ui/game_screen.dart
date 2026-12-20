@@ -39,10 +39,11 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
   late EmberfallGame _game;
   int _runInstanceKey = 0;
 
-  // 1-hand floating virtual joystick state
+  // 1-hand floating virtual joystick state via ValueNotifier (ZERO GameScreen.setState on 120-240Hz touch move!)
   int? _activePointerId;
   Offset? _joyOrigin;
-  Offset _joyKnob = Offset.zero;
+  final ValueNotifier<({Offset? origin, Offset knob})> _joyNotifier =
+      ValueNotifier((origin: null, knob: Offset.zero));
   static const double _joyRadius = 54.0;
 
   @override
@@ -55,6 +56,7 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    _joyNotifier.dispose();
     AudioManager.instance.stopBgm();
     super.dispose();
   }
@@ -86,7 +88,7 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
     setState(() {
       _activePointerId = null;
       _joyOrigin = null;
-      _joyKnob = Offset.zero;
+      _joyNotifier.value = (origin: null, knob: Offset.zero);
       _runInstanceKey += 1;
       _createGame();
     });
@@ -103,11 +105,9 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
     // Dynamically respect status bar / notch height so top HUD taps (Pause) never trigger joystick
     final topSafeZone = MediaQuery.of(context).padding.top + 92;
     if (e.localPosition.dy < topSafeZone) return;
-    setState(() {
-      _activePointerId = e.pointer;
-      _joyOrigin = e.localPosition;
-      _joyKnob = Offset.zero;
-    });
+    _activePointerId = e.pointer;
+    _joyOrigin = e.localPosition;
+    _joyNotifier.value = (origin: _joyOrigin, knob: Offset.zero);
   }
 
   void _onPointerMove(PointerMoveEvent e) {
@@ -119,9 +119,7 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
     final delta = e.localPosition - _joyOrigin!;
     final dist = delta.distance;
     final clamped = dist > _joyRadius ? (delta / dist) * _joyRadius : delta;
-    setState(() {
-      _joyKnob = clamped;
-    });
+    _joyNotifier.value = (origin: _joyOrigin, knob: clamped);
     if (dist > 6) {
       _game.setTouchDirection(clamped / _joyRadius);
     } else {
@@ -136,13 +134,9 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
 
   void _clearJoystick() {
     _game.setTouchDirection(Offset.zero);
-    if (mounted) {
-      setState(() {
-        _activePointerId = null;
-        _joyOrigin = null;
-        _joyKnob = Offset.zero;
-      });
-    }
+    _activePointerId = null;
+    _joyOrigin = null;
+    _joyNotifier.value = (origin: null, knob: Offset.zero);
   }
 
   @override
@@ -181,24 +175,33 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
                 },
               ),
 
-              // Subtle floating virtual joystick indicator
-              if (_joyOrigin != null && !_hasBlockingOverlay)
-                IgnorePointer(
-                  child: CustomPaint(
-                    size: Size.infinite,
-                    painter: _JoystickPainter(
-                      origin: _joyOrigin!,
-                      knobOffset: _joyKnob,
-                      radius: _joyRadius,
-                    ),
+              // Isolated RepaintBoundary joystick indicator — ZERO root rebuilds while dragging!
+              RepaintBoundary(
+                child: IgnorePointer(
+                  child: ValueListenableBuilder<({Offset? origin, Offset knob})>(
+                    valueListenable: _joyNotifier,
+                    builder: (_, joy, _) {
+                      if (joy.origin == null || _hasBlockingOverlay) {
+                        return const SizedBox.shrink();
+                      }
+                      return CustomPaint(
+                        size: Size.infinite,
+                        painter: _JoystickPainter(
+                          origin: joy.origin!,
+                          knobOffset: joy.knob,
+                          radius: _joyRadius,
+                        ),
+                      );
+                    },
                   ),
                 ),
+              ),
 
               // First-time control hint positioned cleanly above any active RPG dialogue box
               ValueListenableBuilder<HudSnapshot>(
                 valueListenable: _game.hudNotifier,
                 builder: (context, hud, _) {
-                  if (hud.elapsedSeconds > 4.5 || _joyOrigin != null) {
+                  if (hud.elapsedSeconds > 4.5 || _joyNotifier.value.origin != null) {
                     return const SizedBox.shrink();
                   }
                   final bottomOffset = hud.activeDialogue != null ? 108.0 : 34.0;
@@ -236,6 +239,17 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
 }
 
 class _JoystickPainter extends CustomPainter {
+  static final Paint _outerFill = Paint()..color = const Color(0x28F67E24);
+  static final Paint _outerStroke = Paint()
+    ..color = const Color(0xAAFFD444)
+    ..style = PaintingStyle.stroke
+    ..strokeWidth = 2.5;
+  static final Paint _knobFill = Paint()..color = const Color(0xBBF67E24);
+  static final Paint _knobStroke = Paint()
+    ..color = PixelColors.gold
+    ..style = PaintingStyle.stroke
+    ..strokeWidth = 2.0;
+
   final Offset origin;
   final Offset knobOffset;
   final double radius;
@@ -248,25 +262,13 @@ class _JoystickPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    final outerFill = Paint()..color = const Color(0x28F67E24);
-    final outerStroke = Paint()
-      ..color = const Color(0xAAFFD444)
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 2.5;
-    canvas.drawCircle(origin, radius, outerFill);
-    canvas.drawCircle(origin, radius, outerStroke);
+    canvas.drawCircle(origin, radius, _outerFill);
+    canvas.drawCircle(origin, radius, _outerStroke);
 
     final knobCenter = origin + knobOffset;
     final knobRadius = max(18.0, radius * 0.36);
-    canvas.drawCircle(knobCenter, knobRadius, Paint()..color = const Color(0xBBF67E24));
-    canvas.drawCircle(
-      knobCenter,
-      knobRadius,
-      Paint()
-        ..color = PixelColors.gold
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 2.0,
-    );
+    canvas.drawCircle(knobCenter, knobRadius, _knobFill);
+    canvas.drawCircle(knobCenter, knobRadius, _knobStroke);
   }
 
   @override

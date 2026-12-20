@@ -531,7 +531,7 @@ class _MainMenuScreenState extends State<MainMenuScreen> {
 
                       const SizedBox(height: 10),
                       Text(
-                        'v1.5.0 • DAILY • TRIAL • PASS • 60FPS',
+                        'v1.6.0 • TURBO 60FPS • DAILY • VIP',
                         style: pixelText(
                           size: 9,
                           color: PixelColors.textMuted,

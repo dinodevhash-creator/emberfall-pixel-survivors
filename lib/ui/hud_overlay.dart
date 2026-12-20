@@ -158,10 +158,40 @@ class HudOverlay extends StatelessWidget {
                               ],
                             ),
                           ),
-                          if (hud.feverTimer > 0 || hud.killCombo >= 5 || hud.mutatorName != null)
+                          if (hud.feverTimer > 0 ||
+                              hud.killCombo >= 5 ||
+                              hud.mutatorName != null ||
+                              game.saveManager.showFps)
                             Column(
                               crossAxisAlignment: CrossAxisAlignment.end,
                               children: [
+                                if (game.saveManager.showFps)
+                                  Container(
+                                    margin: const EdgeInsets.only(bottom: 4),
+                                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                                    decoration: BoxDecoration(
+                                      color: PixelColors.bgDeep.withValues(alpha: 0.85),
+                                      border: Border.all(
+                                        color: hud.fps >= 50
+                                            ? PixelColors.emerald
+                                            : (hud.fps >= 35
+                                                ? PixelColors.gold
+                                                : PixelColors.crimson),
+                                        width: 1.4,
+                                      ),
+                                    ),
+                                    child: Text(
+                                      '${hud.fps} FPS',
+                                      style: pixelText(
+                                        size: 8.5,
+                                        color: hud.fps >= 50
+                                            ? PixelColors.emerald
+                                            : (hud.fps >= 35
+                                                ? PixelColors.gold
+                                                : PixelColors.crimson),
+                                      ),
+                                    ),
+                                  ),
                                 if (hud.feverTimer > 0)
                                   Container(
                                     margin: const EdgeInsets.only(bottom: 4),

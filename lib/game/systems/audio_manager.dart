@@ -1,32 +1,52 @@
 import 'dart:async';
 import 'package:audioplayers/audioplayers.dart';
 
+/// Zero-stutter Android AudioManager:
+/// Preloads 1 dedicated low-latency AudioPlayer per hot SFX ONCE so Android never runs
+/// `SoundPool.load()` / disk WAV extraction during combat, plus enforces an 80ms global SFX gate.
 class AudioManager {
   static final AudioManager instance = AudioManager._();
   AudioManager._();
 
+  static const Map<String, double> _kPreloadSfx = {
+    'shoot': 0.26,
+    'hit': 0.22,
+    'crit': 0.34,
+    'xp': 0.24,
+    'coin': 0.28,
+    'hurt': 0.44,
+    'lightning': 0.34,
+    'frost': 0.36,
+    'click': 0.36,
+    'level_up': 0.45,
+    'chest': 0.48,
+    'boss_warn': 0.55,
+    'victory': 0.52,
+    'game_over': 0.48,
+  };
+
   AudioPlayer? _bgmPlayer;
-  List<AudioPlayer>? _sfxPool;
-  int _poolIndex = 0;
+  final Map<String, AudioPlayer> _sfxPlayers = {};
+  final Set<String> _loadedSfx = {};
 
   bool bgmEnabled = true;
   bool sfxEnabled = true;
   bool _bgmPlaying = false;
   bool _bgmPaused = false;
-  bool _configured = false;
+  Future<void>? _initFuture;
 
-  final Map<String, DateTime> _lastPlayed = {};
+  final Map<String, int> _lastPlayedMs = {};
+  int _lastAnySfxMs = 0;
 
-  Future<void> _ensurePlayers() async {
-    if (_configured) return;
-    _configured = true;
+  Future<void> _ensurePlayers() {
+    return _initFuture ??= _initPlayersInternal();
+  }
+
+  Future<void> _initPlayersInternal() async {
     try {
       final bgm = AudioPlayer();
-      final pool = List.generate(3, (_) => AudioPlayer());
       _bgmPlayer = bgm;
-      _sfxPool = pool;
 
-      // BGM uses standard music usage & gains audio focus cleanly.
       await bgm.setAudioContext(
         AudioContext(
           android: const AudioContextAndroid(
@@ -38,6 +58,7 @@ class AudioManager {
           ),
         ),
       );
+
       // SFX must NEVER steal Android AudioFocus from BGM!
       final sfxContext = AudioContext(
         android: const AudioContextAndroid(
@@ -48,9 +69,16 @@ class AudioManager {
           audioFocus: AndroidAudioFocus.none,
         ),
       );
-      for (final player in pool) {
-        await player.setAudioContext(sfxContext);
-        await player.setPlayerMode(PlayerMode.lowLatency);
+
+      for (final entry in _kPreloadSfx.entries) {
+        final p = AudioPlayer();
+        await p.setAudioContext(sfxContext);
+        await p.setPlayerMode(PlayerMode.lowLatency);
+        await p.setReleaseMode(ReleaseMode.stop);
+        await p.setVolume(entry.value);
+        await p.setSource(AssetSource('audio/${entry.key}.wav'));
+        _sfxPlayers[entry.key] = p;
+        _loadedSfx.add(entry.key);
       }
     } catch (_) {
       // Safe fallback on web/test platforms without native audio channels.
@@ -127,26 +155,39 @@ class AudioManager {
     sfxEnabled = enabled;
   }
 
-  void playSfx(String name, {double volume = 0.45, int throttleMs = 55}) {
+  void playSfx(String name, {double volume = 0.45, int throttleMs = 70}) {
     if (!sfxEnabled) return;
-    final now = DateTime.now();
-    final prev = _lastPlayed[name];
-    if (prev != null && now.difference(prev).inMilliseconds < throttleMs) {
+    final nowMs = DateTime.now().millisecondsSinceEpoch;
+
+    // High-priority UI/event sounds bypass the global combat gate
+    final isPriority = name == 'click' ||
+        name == 'level_up' ||
+        name == 'chest' ||
+        name == 'boss_warn' ||
+        name == 'victory' ||
+        name == 'game_over' ||
+        name == 'hurt';
+
+    if (!isPriority && (nowMs - _lastAnySfxMs) < 75) {
       return;
     }
-    _lastPlayed[name] = now;
-    unawaited(_playSfxSafe(name, volume));
+
+    final prevMs = _lastPlayedMs[name];
+    if (prevMs != null && (nowMs - prevMs) < throttleMs) {
+      return;
+    }
+    _lastPlayedMs[name] = nowMs;
+    if (!isPriority) _lastAnySfxMs = nowMs;
+    unawaited(_playSfxSafe(name));
   }
 
-  Future<void> _playSfxSafe(String name, double volume) async {
+  Future<void> _playSfxSafe(String name) async {
     try {
       await _ensurePlayers();
-      final pool = _sfxPool;
-      if (pool == null || pool.isEmpty) return;
-      final player = pool[_poolIndex];
-      _poolIndex = (_poolIndex + 1) % pool.length;
-      await player.setVolume(volume);
-      await player.play(AssetSource('audio/$name.wav'));
+      final player = _sfxPlayers[name];
+      if (player == null || !_loadedSfx.contains(name)) return;
+      // Dedicated preloaded SoundPool player: resume() replays immediately with ZERO reload/disk I/O!
+      await player.resume();
     } catch (_) {
       // Never leak unhandled async platform audio exceptions.
     }

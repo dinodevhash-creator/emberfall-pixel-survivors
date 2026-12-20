@@ -42,7 +42,7 @@ class ProjectileComponent extends PositionComponent with HasGameReference<Emberf
 
   @override
   Future<void> onLoad() async {
-    _sprite = Sprite(game.images.fromCache(spriteAsset));
+    _sprite = game.cachedSprite(spriteAsset);
   }
 
   @override
@@ -104,6 +104,7 @@ class ProjectileComponent extends PositionComponent with HasGameReference<Emberf
 
   @override
   void render(Canvas canvas) {
+    if (!game.isOnScreen(position.x, position.y, size.x)) return;
     _sprite.render(canvas, size: size, overridePaint: _pixelPaint);
   }
 }

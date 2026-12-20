@@ -106,6 +106,20 @@ class _PauseOverlayState extends State<PauseOverlay> {
                         ),
                       ],
                     ),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Text('SHOW FPS', style: pixelText(size: 12, color: PixelColors.emerald)),
+                        Switch(
+                          value: save.showFps,
+                          activeThumbColor: PixelColors.emerald,
+                          onChanged: (v) async {
+                            await save.setShowFps(v);
+                            if (mounted) setState(() {});
+                          },
+                        ),
+                      ],
+                    ),
                     const SizedBox(height: 16),
                     PixelButton(
                       label: 'RESUME BATTLE',

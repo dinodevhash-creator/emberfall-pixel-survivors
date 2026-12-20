@@ -311,4 +311,48 @@ void main() {
     game.hitEnemy(slime, 30);
     expect(game.damageNumbers.totalSpawned, before + 3);
   });
+
+  testWidgets('v1.6.0 Turbo 60FPS: PickupLayer pooling/magnet, frustum culling, animation cache & SHOW FPS', (tester) async {
+    final env = await mountGame(tester);
+    final game = env.game;
+    final save = env.save;
+
+    // 1. SHOW FPS toggle persists via SharedPreferences
+    await save.setShowFps(true);
+    expect(save.showFps, isTrue);
+    final saveReload = SaveManager();
+    await saveReload.init();
+    expect(saveReload.showFps, isTrue);
+
+    // 2. Enemy animation cache reuses SpriteAnimation instances per EnemyKind
+    final slimeDef = kEnemies[EnemyKind.slime]!;
+    expect(identical(game.enemyAnimationFor(slimeDef), game.enemyAnimationFor(slimeDef)), isTrue);
+
+    // 3. Viewport frustum culling returns true near camera and false far off-screen
+    game.update(0.016);
+    expect(game.isOnScreen(0, 0, 24), isTrue);
+    expect(game.isOnScreen(2500, 2500, 24), isFalse);
+
+    // 4. Killing an enemy spawns batched pickups into PickupLayer & magnetizeAll pulls XP cleanly
+    final xpBefore = game.xp;
+    final enemy = EnemyComponent(
+      position: Vector2(180, 0),
+      def: slimeDef,
+      hpScale: 1.0,
+    );
+    game.activeEnemies.add(enemy);
+    game.world.add(enemy);
+    await tester.pump(const Duration(milliseconds: 50));
+
+    game.onEnemyKilled(enemy);
+    expect(game.pickupLayer.activeCount, greaterThanOrEqualTo(1));
+
+    game.pickupLayer.magnetizeAll();
+    for (int i = 0; i < 40; i++) {
+      game.update(0.02);
+    }
+    await tester.pump();
+    expect(game.xp, greaterThan(xpBefore));
+    expect(game.hudNotifier.value.fps, greaterThan(0));
+  });
 }

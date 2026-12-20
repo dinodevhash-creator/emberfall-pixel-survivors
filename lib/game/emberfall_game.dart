@@ -2,6 +2,7 @@ import 'dart:math';
 import 'package:flame/components.dart';
 import 'package:flame/events.dart';
 import 'package:flame/game.dart';
+import 'package:flame/sprite.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 
@@ -10,6 +11,7 @@ import 'components/damage_number_layer.dart';
 import 'components/effects.dart';
 import 'components/enemy.dart';
 import 'components/pickup.dart';
+import 'components/pickup_layer.dart';
 import 'components/player.dart';
 import 'components/projectile.dart';
 import 'data/arenas_data.dart';
@@ -42,6 +44,7 @@ class HudSnapshot {
   final int killCombo;
   final double feverTimer;
   final String? mutatorName;
+  final int fps;
 
   const HudSnapshot({
     required this.hp,
@@ -61,6 +64,7 @@ class HudSnapshot {
     this.killCombo = 0,
     this.feverTimer = 0,
     this.mutatorName,
+    this.fps = 60,
   });
 }
 
@@ -77,13 +81,22 @@ class EmberfallGame extends FlameGame with KeyboardEvents {
   late PlayerComponent player;
   late OrbitalRingComponent orbitalRing;
   late DamageNumberLayer damageNumbers;
+  late PickupLayer pickupLayer;
 
   final Random _rng = Random();
   final List<EnemyComponent> activeEnemies = [];
-  final List<PickupComponent> activePickups = [];
   final EnemySpatialGrid spatialGrid = EnemySpatialGrid(cellSize: 72.0);
   final List<EnemyComponent> _aoeScratch = [];
   final List<EnemyComponent> _lightningScratch = [];
+  final Map<EnemyKind, SpriteAnimation> _enemyAnimCache = {};
+  final Map<String, Sprite> _spriteCache = {};
+
+  // Cached camera frustum bounds updated once per frame for O(1) off-screen culling
+  double _viewMinX = -400;
+  double _viewMaxX = 400;
+  double _viewMinY = -500;
+  double _viewMaxY = 500;
+  double _fpsEma = 60.0;
 
   final Vector2 _touchInput = Vector2.zero();
   final Set<LogicalKeyboardKey> _pressedKeys = {};
@@ -163,6 +176,36 @@ class EmberfallGame extends FlameGame with KeyboardEvents {
     this.dailyMutator,
   });
 
+  SpriteAnimation enemyAnimationFor(EnemyDef def) {
+    return _enemyAnimCache.putIfAbsent(def.kind, () {
+      final img = images.fromCache(def.spriteAsset);
+      final sheet = SpriteSheet(
+        image: img,
+        srcSize: Vector2(def.frameWidth, def.frameHeight),
+      );
+      return sheet.createAnimation(
+        row: 0,
+        stepTime: def.isBoss ? 0.16 : 0.14,
+        from: 0,
+        to: 4,
+      );
+    });
+  }
+
+  Sprite cachedSprite(String assetName) {
+    return _spriteCache.putIfAbsent(
+      assetName,
+      () => Sprite(images.fromCache(assetName)),
+    );
+  }
+
+  bool isOnScreen(double x, double y, double pad) {
+    return x >= _viewMinX - pad &&
+        x <= _viewMaxX + pad &&
+        y >= _viewMinY - pad &&
+        y <= _viewMaxY + pad;
+  }
+
   Vector2 get moveInput {
     final v = Vector2.copy(_touchInput);
     if (_pressedKeys.contains(LogicalKeyboardKey.keyW) ||
@@ -227,6 +270,7 @@ class EmberfallGame extends FlameGame with KeyboardEvents {
       'proj_orbital.png',
       'proj_kunai.png',
       'proj_enemy_orb.png',
+      'damage_font.png',
       arena.tileAsset,
       arena.altTileAsset,
     ]);
@@ -258,9 +302,11 @@ class EmberfallGame extends FlameGame with KeyboardEvents {
     remainingRevives = saveManager.bonusRevives;
 
     world.add(ArenaBackground(arena: arena));
+    pickupLayer = PickupLayer();
     player = PlayerComponent(spriteAsset: hero.spriteAsset);
     orbitalRing = OrbitalRingComponent();
     damageNumbers = DamageNumberLayer();
+    world.add(pickupLayer);
     world.add(player);
     world.add(orbitalRing);
     world.add(damageNumbers);
@@ -371,6 +417,10 @@ class EmberfallGame extends FlameGame with KeyboardEvents {
   void update(double dt) {
     super.update(dt);
     if (runEnded) return;
+    if (dt > 0.0005 && dt < 0.5) {
+      final instFps = 1.0 / dt;
+      _fpsEma = _fpsEma * 0.90 + instFps * 0.10;
+    }
     final clampedDt = dt.clamp(0.0, 0.05);
 
     elapsedSeconds += clampedDt;
@@ -393,7 +443,18 @@ class EmberfallGame extends FlameGame with KeyboardEvents {
       }
       if (_shakeTimer <= 0) _shakeIntensity = 0;
     }
-    camera.viewfinder.position = _camPos + _shakeOffset;
+    final camX = _camPos.x + _shakeOffset.x;
+    final camY = _camPos.y + _shakeOffset.y;
+    camera.viewfinder.position = Vector2(camX, camY);
+
+    // Update cached viewport frustum bounds once per frame for O(1) culling
+    final viewSize = camera.viewport.virtualSize;
+    final halfW = (viewSize.x > 10 ? viewSize.x : 450.0) * 0.56;
+    final halfH = (viewSize.y > 10 ? viewSize.y : 800.0) * 0.56;
+    _viewMinX = camX - halfW;
+    _viewMaxX = camX + halfW;
+    _viewMinY = camY - halfH;
+    _viewMaxY = camY + halfH;
 
     if (_bannerTimer > 0) {
       _bannerTimer -= clampedDt;
@@ -419,7 +480,6 @@ class EmberfallGame extends FlameGame with KeyboardEvents {
 
     // Prune dead references cleanly and rebuild O(1) spatial hash grid once per frame
     activeEnemies.removeWhere((e) => !e.isMounted || e.isDead);
-    activePickups.removeWhere((p) => !p.isMounted);
     spatialGrid.rebuild(activeEnemies);
 
     // Wave spawning & boss milestones
@@ -814,9 +874,8 @@ class EmberfallGame extends FlameGame with KeyboardEvents {
 
     final kindName = enemy.def.kind.name;
     _sessionDiscoveredEnemies.add(kindName);
-    if (!saveManager.discoveredEnemies.contains(kindName)) {
-      saveManager.recordDiscoveredEnemies([kindName]);
-    }
+    // Update in-memory only during combat; flush to SharedPreferences disk in persistRunProgress()
+    saveManager.discoveredEnemies.add(kindName);
     if ((!lowGraphicsMode || enemy.def.isBoss || enemy.def.isMiniBoss) &&
         PixelParticleBurst.activeCount < 10) {
       world.add(
@@ -872,31 +931,25 @@ class EmberfallGame extends FlameGame with KeyboardEvents {
   }
 
   void _spawnPickup(Vector2 pos, PickupKind kind, {required int value}) {
-    final maxPickups = lowGraphicsMode ? 75 : 110;
-    if (activePickups.length > maxPickups && kind != PickupKind.chest && kind != PickupKind.gold) {
-      // Merge excess XP into player directly so frame rate never degrades
-      if (kind == PickupKind.xpSmall || kind == PickupKind.xpMedium || kind == PickupKind.xpLarge) {
-        grantXp(value.toDouble());
-        return;
-      }
-    }
-    final p = PickupComponent(position: pos, kind: kind, value: value);
-    activePickups.add(p);
-    world.add(p);
+    pickupLayer.spawn(pos.x, pos.y, kind, value: value);
   }
 
   void collectPickup(PickupComponent pickup) {
+    collectPickupData(pickup.kind, pickup.value);
+  }
+
+  void collectPickupData(PickupKind kind, int value) {
     final feverMult = isFeverActive ? 1.50 : 1.0;
-    switch (pickup.kind) {
+    switch (kind) {
       case PickupKind.xpSmall:
       case PickupKind.xpMedium:
       case PickupKind.xpLarge:
         AudioManager.instance.playSfx('xp', volume: 0.25, throttleMs: 100);
         final xpMult = (saveManager.bonusXpMult + (dailyMutator?.xpMultBonus ?? 0)) * feverMult;
-        grantXp(pickup.value * xpMult);
+        grantXp(value * xpMult);
       case PickupKind.gold:
         final goldMult = (saveManager.bonusGoldMult + (dailyMutator?.goldMultBonus ?? 0)) * feverMult;
-        final amount = (pickup.value *
+        final amount = (value *
                 goldMult *
                 arena.goldMultiplier *
                 _nightmareGoldMult)
@@ -909,20 +962,18 @@ class EmberfallGame extends FlameGame with KeyboardEvents {
           style: DamageStyle.gold,
         );
       case PickupKind.heart:
-        hp = min(build.maxHp, hp + pickup.value);
+        hp = min(build.maxHp, hp + value);
         AudioManager.instance.playSfx('xp', volume: 0.35);
         damageNumbers.spawn(
           position: player.position,
-          text: '+${pickup.value} HP',
+          text: '+$value HP',
           style: DamageStyle.heal,
           ignoreSetting: true,
         );
       case PickupKind.magnet:
         AudioManager.instance.playSfx('level_up', volume: 0.35);
         showBanner('ARCANE MAGNET ACTIVATED!', duration: 1.8);
-        for (final p in activePickups) {
-          if (p.kind != PickupKind.chest) p.magnetized = true;
-        }
+        pickupLayer.magnetizeAll();
       case PickupKind.chest:
         _openTreasureChest();
     }
@@ -1178,6 +1229,7 @@ class EmberfallGame extends FlameGame with KeyboardEvents {
       killCombo: killCombo,
       feverTimer: feverTimer,
       mutatorName: dailyMutator?.name.of(saveManager.storyLanguage),
+      fps: _fpsEma.round().clamp(1, 120),
     );
   }
 

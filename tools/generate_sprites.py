@@ -904,11 +904,196 @@ def generate_tiles():
         img.resize((64, 64), Image.NEAREST).save(os.path.join(OUT_DIR, name))
 
 
+# ---------------- BITMAP DAMAGE FONT ATLAS (16 glyphs x 16x20 = 256x20) ----------------
+
+def generate_damage_font():
+    # Crisp 5x7 arcade bitmap glyphs: '0'-'9', '+', '-', '!', 'g', 'H', 'P'
+    glyphs = {
+        "0": [
+            " ### ",
+            "#   #",
+            "#  ##",
+            "# # #",
+            "##  #",
+            "#   #",
+            " ### ",
+        ],
+        "1": [
+            "  #  ",
+            " ##  ",
+            "  #  ",
+            "  #  ",
+            "  #  ",
+            "  #  ",
+            "#####",
+        ],
+        "2": [
+            " ### ",
+            "#   #",
+            "    #",
+            "  ## ",
+            " #   ",
+            "#    ",
+            "#####",
+        ],
+        "3": [
+            " ### ",
+            "#   #",
+            "    #",
+            "  ## ",
+            "    #",
+            "#   #",
+            " ### ",
+        ],
+        "4": [
+            "   # ",
+            "  ## ",
+            " # # ",
+            "#  # ",
+            "#####",
+            "   # ",
+            "   # ",
+        ],
+        "5": [
+            "#####",
+            "#    ",
+            "#### ",
+            "    #",
+            "    #",
+            "#   #",
+            " ### ",
+        ],
+        "6": [
+            " ### ",
+            "#    ",
+            "#### ",
+            "#   #",
+            "#   #",
+            "#   #",
+            " ### ",
+        ],
+        "7": [
+            "#####",
+            "    #",
+            "   # ",
+            "  #  ",
+            "  #  ",
+            "  #  ",
+            "  #  ",
+        ],
+        "8": [
+            " ### ",
+            "#   #",
+            "#   #",
+            " ### ",
+            "#   #",
+            "#   #",
+            " ### ",
+        ],
+        "9": [
+            " ### ",
+            "#   #",
+            "#   #",
+            " ####",
+            "    #",
+            "   # ",
+            " ##  ",
+        ],
+        "+": [
+            "     ",
+            "  #  ",
+            "  #  ",
+            "#####",
+            "  #  ",
+            "  #  ",
+            "     ",
+        ],
+        "-": [
+            "     ",
+            "     ",
+            "     ",
+            "#####",
+            "     ",
+            "     ",
+            "     ",
+        ],
+        "!": [
+            "  #  ",
+            "  #  ",
+            "  #  ",
+            "  #  ",
+            "  #  ",
+            "     ",
+            "  #  ",
+        ],
+        "g": [
+            "     ",
+            "     ",
+            " ####",
+            "#   #",
+            " ####",
+            "    #",
+            " ### ",
+        ],
+        "H": [
+            "#   #",
+            "#   #",
+            "#   #",
+            "#####",
+            "#   #",
+            "#   #",
+            "#   #",
+        ],
+        "P": [
+            "#### ",
+            "#   #",
+            "#   #",
+            "#### ",
+            "#    ",
+            "#    ",
+            "#    ",
+        ],
+    }
+    order = "0123456789+-!gHP"
+    cell_w, cell_h = 8, 10  # 1x pixel space (upscaled 2x -> 16x20 per glyph)
+    atlas = Image.new("RGBA", (cell_w * len(order), cell_h), (0, 0, 0, 0))
+    px = atlas.load()
+
+    outline_col = (10, 6, 16, 255)
+    fill_col = (255, 255, 255, 255)
+
+    for idx, ch in enumerate(order):
+        rows = glyphs[ch]
+        ox = idx * cell_w + 1
+        oy = 1
+        # Pass 1: 8-neighbor thick black pixel outline
+        for r, row in enumerate(rows):
+            for c, val in enumerate(row):
+                if val == "#":
+                    for dy in (-1, 0, 1):
+                        for dx in (-1, 0, 1):
+                            if dx == 0 and dy == 0:
+                                continue
+                            nx, ny = ox + c + dx, oy + r + dy
+                            if idx * cell_w <= nx < (idx + 1) * cell_w and 0 <= ny < cell_h:
+                                px[nx, ny] = outline_col
+        # Pass 2: pure white core pixels (tinted dynamically via drawAtlas BlendMode.modulate)
+        for r, row in enumerate(rows):
+            for c, val in enumerate(row):
+                if val == "#":
+                    px[ox + c, oy + r] = fill_col
+
+    atlas.resize((cell_w * len(order) * 2, cell_h * 2), Image.NEAREST).save(
+        os.path.join(OUT_DIR, "damage_font.png")
+    )
+
+
 if __name__ == "__main__":
     generate_heroes()
     generate_enemies()
     generate_pickups_and_projectiles()
     generate_icons()
     generate_tiles()
+    generate_damage_font()
     files = sorted(os.listdir(OUT_DIR))
     print(f"Generated {len(files)} pixel art assets in {OUT_DIR}")

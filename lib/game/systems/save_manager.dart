@@ -3,6 +3,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../data/achievements_data.dart';
 import '../data/retention_data.dart';
 import '../data/rpg_shop_data.dart';
+import 'iap_service.dart';
 
 enum MetaUpgradeId {
   maxHp,
@@ -101,6 +102,7 @@ class SaveManager extends ChangeNotifier {
   bool sfxEnabled = true;
   bool lowGraphicsMode = false;
   bool showDamageNumbers = true;
+  bool showFps = kEnableIapSandbox;
 
   // Story, Chronicle, Nightmare & Achievements state
   String storyLanguage = 'id'; // 'id' or 'en'
@@ -170,6 +172,7 @@ class SaveManager extends ChangeNotifier {
     sfxEnabled = p.getBool('sfxEnabled') ?? true;
     lowGraphicsMode = p.getBool('lowGraphicsMode') ?? false;
     showDamageNumbers = p.getBool('showDamageNumbers') ?? true;
+    showFps = p.getBool('showFps') ?? kEnableIapSandbox;
 
     storyLanguage = p.getString('storyLanguage') ?? 'id';
     prologueSeen = p.getBool('prologueSeen') ?? false;
@@ -238,6 +241,7 @@ class SaveManager extends ChangeNotifier {
     await p.setBool('sfxEnabled', sfxEnabled);
     await p.setBool('lowGraphicsMode', lowGraphicsMode);
     await p.setBool('showDamageNumbers', showDamageNumbers);
+    await p.setBool('showFps', showFps);
 
     await p.setString('storyLanguage', storyLanguage);
     await p.setBool('prologueSeen', prologueSeen);
@@ -297,6 +301,12 @@ class SaveManager extends ChangeNotifier {
 
   Future<void> setShowDamageNumbers(bool value) async {
     showDamageNumbers = value;
+    notifyListeners();
+    await _persist();
+  }
+
+  Future<void> setShowFps(bool value) async {
+    showFps = value;
     notifyListeners();
     await _persist();
   }
