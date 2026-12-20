@@ -15,6 +15,7 @@ import 'components/projectile.dart';
 import 'data/arenas_data.dart';
 import 'data/enemies_data.dart';
 import 'data/heroes_data.dart';
+import 'data/retention_data.dart';
 import 'data/story_data.dart';
 import 'data/weapons_data.dart';
 import 'systems/audio_manager.dart';
@@ -38,6 +39,9 @@ class HudSnapshot {
   final String? bannerText;
   final DialogueCue? activeDialogue;
   final bool lowHp;
+  final int killCombo;
+  final double feverTimer;
+  final String? mutatorName;
 
   const HudSnapshot({
     required this.hp,
@@ -54,6 +58,9 @@ class HudSnapshot {
     this.bannerText,
     this.activeDialogue,
     this.lowHp = false,
+    this.killCombo = 0,
+    this.feverTimer = 0,
+    this.mutatorName,
   });
 }
 
@@ -62,6 +69,7 @@ class EmberfallGame extends FlameGame with KeyboardEvents {
   final HeroDef hero;
   final ArenaDef arena;
   final bool nightmareMode;
+  final DailyMutatorDef? dailyMutator;
   final VoidCallback onExitToMenu;
 
   late PlayerBuild build;
@@ -91,9 +99,20 @@ class EmberfallGame extends FlameGame with KeyboardEvents {
   bool runEnded = false;
   bool victoryAchieved = false;
 
+  // Kill Combo & Ember Fever Mode (v1.5.0)
+  int killCombo = 0;
+  int maxKillCombo = 0;
+  double _comboTimer = 0;
+  double feverTimer = 0;
+  int _runEvolutions = 0;
+  int lastEarnedPassXp = 0;
+  bool dailyTrialBonusAwarded = false;
+
   // Track already-persisted deltas so Victory -> Endless -> GameOver never double-saves
   int _persistedGold = 0;
   int _persistedKills = 0;
+  int _persistedSurviveSeconds = 0;
+  int _persistedEvolutions = 0;
   bool _persistedVictory = false;
   final Set<String> _sessionDiscoveredEnemies = {};
 
@@ -131,6 +150,9 @@ class EmberfallGame extends FlameGame with KeyboardEvents {
   WeaponId get orbitalWeaponId => WeaponId.orbitalRunes;
   double get _nightmareGoldMult => nightmareMode ? 2.0 : 1.0;
   bool get lowGraphicsMode => saveManager.lowGraphicsMode;
+  bool get isFeverActive => feverTimer > 0;
+  double get activeMoveSpeedMultiplier => isFeverActive ? 1.20 : 1.0;
+  double get enemySpeedMultiplier => dailyMutator?.enemySpeedMult ?? 1.0;
 
   EmberfallGame({
     required this.saveManager,
@@ -138,6 +160,7 @@ class EmberfallGame extends FlameGame with KeyboardEvents {
     required this.arena,
     required this.onExitToMenu,
     this.nightmareMode = false,
+    this.dailyMutator,
   });
 
   Vector2 get moveInput {
@@ -208,20 +231,25 @@ class EmberfallGame extends FlameGame with KeyboardEvents {
       arena.altTileAsset,
     ]);
 
+    final mut = dailyMutator;
     build = PlayerBuild(
       hero: hero,
       metaMaxHpBonus: saveManager.bonusMaxHp,
-      metaDamageBonus: saveManager.bonusDamageMult,
-      metaSpeedBonus: saveManager.bonusSpeedMult,
+      metaDamageBonus: saveManager.bonusDamageMult + (mut?.playerDamageMultBonus ?? 0),
+      metaSpeedBonus: saveManager.bonusSpeedMult + (mut?.playerMoveSpeedBonus ?? 0),
       metaHpRegenBonus: saveManager.bonusHpRegen,
       metaDamageReduction: saveManager.bonusDamageReduction,
-      metaCooldownReduction: saveManager.bonusCooldownReduction,
-      metaCritChanceBonus: saveManager.bonusCritChance,
-      metaCritDamageBonus: saveManager.bonusCritDamage,
+      metaCooldownReduction:
+          saveManager.bonusCooldownReduction + (mut?.playerCooldownReduction ?? 0),
+      metaCritChanceBonus:
+          saveManager.bonusCritChance + (mut?.playerCritChanceBonus ?? 0),
+      metaCritDamageBonus:
+          saveManager.bonusCritDamage + (mut?.playerCritDamageBonus ?? 0),
       metaPickupRadiusMult: saveManager.bonusPickupRadiusMult,
+      maxHpMultiplier: mut?.playerMaxHpMult ?? 1.0,
     );
     waveDirector = WaveDirector(
-      arenaDifficulty: arena.difficultyMultiplier,
+      arenaDifficulty: arena.difficultyMultiplier * (mut?.enemyHpMult ?? 1.0),
       targetDurationSeconds: arena.durationSeconds,
       finalBossKind: arena.finalBossKind,
       nightmareMode: nightmareMode,
@@ -242,13 +270,17 @@ class EmberfallGame extends FlameGame with KeyboardEvents {
     camera.viewfinder.position = _camPos.clone();
 
     // Immediate opening skirmish wave for snappy first-second action
-    final initScale = arena.difficultyMultiplier * (nightmareMode ? 1.5 : 1.0);
+    final initScale = arena.difficultyMultiplier *
+        (nightmareMode ? 1.5 : 1.0) *
+        (mut?.enemyHpMult ?? 1.0);
     for (int i = 0; i < (nightmareMode ? 6 : 4); i++) {
       _spawnEnemy(i.isEven ? EnemyKind.slime : EnemyKind.bat, initScale);
     }
 
     final mins = arena.durationMinutes.toString().padLeft(2, '0');
-    final modePrefix = nightmareMode ? 'NIGHTMARE • ' : '';
+    final modePrefix = mut != null
+        ? 'DAILY TRIAL (${mut.name.of(saveManager.storyLanguage)}) • '
+        : (nightmareMode ? 'NIGHTMARE • ' : '');
     showBanner('${modePrefix}SURVIVE $mins:00 — ${arena.name.toUpperCase()}', duration: 2.8);
     showDialogue(
       buildRunStartCue(
@@ -375,6 +407,15 @@ class EmberfallGame extends FlameGame with KeyboardEvents {
         _activeDialogue = null;
       }
     }
+    if (_comboTimer > 0) {
+      _comboTimer -= clampedDt;
+      if (_comboTimer <= 0) {
+        killCombo = 0;
+      }
+    }
+    if (feverTimer > 0) {
+      feverTimer = max(0.0, feverTimer - clampedDt);
+    }
 
     // Prune dead references cleanly and rebuild O(1) spatial hash grid once per frame
     activeEnemies.removeWhere((e) => !e.isMounted || e.isDead);
@@ -398,9 +439,9 @@ class EmberfallGame extends FlameGame with KeyboardEvents {
   void _updateSpawning(double dt) {
     final milestone = waveDirector.pollMilestoneSpawn(elapsedSeconds);
     final plan = waveDirector.planForTime(elapsedSeconds);
-    final maxEnemies = lowGraphicsMode
-        ? (plan.maxActiveEnemies * 0.8).round()
-        : plan.maxActiveEnemies;
+    final swarmMult = dailyMutator?.swarmCapMult ?? 1.0;
+    final baseCap = (plan.maxActiveEnemies * swarmMult).round();
+    final maxEnemies = lowGraphicsMode ? (baseCap * 0.8).round() : baseCap;
 
     if (milestone != null) {
       _spawnEnemy(milestone, plan.hpScale);
@@ -425,7 +466,7 @@ class EmberfallGame extends FlameGame with KeyboardEvents {
 
     _spawnTimer -= dt;
     if (_spawnTimer <= 0 && activeEnemies.length < maxEnemies) {
-      _spawnTimer = plan.spawnInterval;
+      _spawnTimer = plan.spawnInterval / swarmMult;
       final batch = elapsedSeconds > 120 ? 2 : 1;
       for (int i = 0; i < batch; i++) {
         if (activeEnemies.length >= maxEnemies) break;
@@ -476,6 +517,7 @@ class EmberfallGame extends FlameGame with KeyboardEvents {
 
       double cd = def.baseCooldown * build.cooldownMultiplier;
       if (evolved) cd *= 0.72;
+      if (isFeverActive) cd *= 0.75;
       _weaponTimers[id] = cd;
 
       switch (id) {
@@ -758,6 +800,18 @@ class EmberfallGame extends FlameGame with KeyboardEvents {
 
   void onEnemyKilled(EnemyComponent enemy) {
     kills += 1;
+    killCombo += 1;
+    _comboTimer = 3.2;
+    if (killCombo > maxKillCombo) {
+      maxKillCombo = killCombo;
+    }
+    if (killCombo > 0 && killCombo % 40 == 0) {
+      feverTimer = 8.0;
+      AudioManager.instance.playSfx('level_up', volume: 0.52, throttleMs: 250);
+      showBanner('EMBER FEVER! +ATK SPD & +50% GOLD/XP (8s)', duration: 2.5);
+      triggerShake(4.5, 0.25);
+    }
+
     final kindName = enemy.def.kind.name;
     _sessionDiscoveredEnemies.add(kindName);
     if (!saveManager.discoveredEnemies.contains(kindName)) {
@@ -832,15 +886,18 @@ class EmberfallGame extends FlameGame with KeyboardEvents {
   }
 
   void collectPickup(PickupComponent pickup) {
+    final feverMult = isFeverActive ? 1.50 : 1.0;
     switch (pickup.kind) {
       case PickupKind.xpSmall:
       case PickupKind.xpMedium:
       case PickupKind.xpLarge:
         AudioManager.instance.playSfx('xp', volume: 0.25, throttleMs: 100);
-        grantXp(pickup.value * saveManager.bonusXpMult);
+        final xpMult = (saveManager.bonusXpMult + (dailyMutator?.xpMultBonus ?? 0)) * feverMult;
+        grantXp(pickup.value * xpMult);
       case PickupKind.gold:
+        final goldMult = (saveManager.bonusGoldMult + (dailyMutator?.goldMultBonus ?? 0)) * feverMult;
         final amount = (pickup.value *
-                saveManager.bonusGoldMult *
+                goldMult *
                 arena.goldMultiplier *
                 _nightmareGoldMult)
             .round();
@@ -915,6 +972,7 @@ class EmberfallGame extends FlameGame with KeyboardEvents {
       hp = min(build.maxHp, hp + heal);
     }
     if (option.kind == UpgradeOptionKind.evolution) {
+      _runEvolutions += 1;
       if (option.weaponId != null) {
         saveManager.recordUnlockedEvolution(option.weaponId!.name);
       }
@@ -950,6 +1008,7 @@ class EmberfallGame extends FlameGame with KeyboardEvents {
       final pick = build.generateChoices(_rng, count: 1).first;
       final heal = build.applyUpgrade(pick);
       if (pick.kind == UpgradeOptionKind.evolution && pick.weaponId != null) {
+        _runEvolutions += 1;
         saveManager.recordUnlockedEvolution(pick.weaponId!.name);
       }
       if (pick.kind == UpgradeOptionKind.healGold) runGold += 25;
@@ -1045,19 +1104,38 @@ class EmberfallGame extends FlameGame with KeyboardEvents {
   void persistRunProgress({required bool victory}) {
     final deltaGold = max(0, runGold - _persistedGold);
     final deltaKills = max(0, kills - _persistedKills);
+    final totalSecs = elapsedSeconds.round();
+    final deltaSecs = max(0, totalSecs - _persistedSurviveSeconds);
+    final deltaEvos = max(0, _runEvolutions - _persistedEvolutions);
     final recordVictory = victory && !_persistedVictory;
 
     _persistedGold = runGold;
     _persistedKills = kills;
+    _persistedSurviveSeconds = totalSecs;
+    _persistedEvolutions = _runEvolutions;
     if (recordVictory) _persistedVictory = true;
 
     saveManager.recordRunResult(
       earnedGold: deltaGold,
-      survivalSeconds: elapsedSeconds.round(),
+      survivalSeconds: totalSecs,
       kills: deltaKills,
       levelReached: level,
       victory: recordVictory,
     );
+    saveManager
+        .recordRetentionRunProgress(
+          deltaKills: deltaKills,
+          deltaGold: deltaGold,
+          deltaSurvivalSeconds: deltaSecs,
+          levelReached: level,
+          maxCombo: maxKillCombo,
+          deltaEvolutions: deltaEvos,
+          victory: recordVictory,
+        )
+        .then((earned) {
+          lastEarnedPassXp += earned;
+        });
+
     if (_sessionDiscoveredEnemies.isNotEmpty) {
       saveManager.recordDiscoveredEnemies(_sessionDiscoveredEnemies);
     }
@@ -1065,6 +1143,10 @@ class EmberfallGame extends FlameGame with KeyboardEvents {
       saveManager.markActCompleted(arena.id);
       if (nightmareMode) {
         saveManager.markNightmareActCompleted(arena.id);
+      }
+      if (dailyMutator != null && !saveManager.isDailyTrialClearedToday()) {
+        dailyTrialBonusAwarded = true;
+        saveManager.recordDailyTrialVictory();
       }
     }
   }
@@ -1093,6 +1175,9 @@ class EmberfallGame extends FlameGame with KeyboardEvents {
       bannerText: _bannerText,
       activeDialogue: _activeDialogue,
       lowHp: hp / build.maxHp <= 0.30,
+      killCombo: killCombo,
+      feverTimer: feverTimer,
+      mutatorName: dailyMutator?.name.of(saveManager.storyLanguage),
     );
   }
 

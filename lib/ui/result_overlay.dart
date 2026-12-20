@@ -71,8 +71,16 @@ class ResultOverlay extends StatelessWidget {
                         children: [
                           _ResultStat('TIME SURVIVED', formatTime(game.elapsedSeconds), PixelColors.cyan),
                           _ResultStat('MONSTERS SLAIN', '${game.kills}', PixelColors.ember),
+                          _ResultStat('BEST KILL COMBO', '${game.maxKillCombo}x', PixelColors.gold),
                           _ResultStat('LEVEL REACHED', 'LV ${game.level}', PixelColors.textPrimary),
                           _ResultStat('GOLD EARNED', '+${game.runGold}g', PixelColors.gold),
+                          _ResultStat(
+                            'SURVIVOR PASS',
+                            'T${game.saveManager.survivorPassTier}/15 (${game.saveManager.survivorPassXpIntoTier}XP)',
+                            PixelColors.violet,
+                          ),
+                          if (game.dailyTrialBonusAwarded)
+                            const _ResultStat('DAILY TRIAL BONUS', '+800g ★', PixelColors.emerald),
                         ],
                       ),
                     ),
@@ -196,10 +204,16 @@ class _ResultStat extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 5),
       child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          Text(label, style: pixelText(size: 11, color: PixelColors.textMuted)),
-          Text(value, style: pixelText(size: 14, color: valueColor)),
+          Expanded(
+            child: Text(
+              label,
+              overflow: TextOverflow.ellipsis,
+              style: pixelText(size: 11, color: PixelColors.textMuted),
+            ),
+          ),
+          const SizedBox(width: 8),
+          Text(value, style: pixelText(size: 13, color: valueColor)),
         ],
       ),
     );

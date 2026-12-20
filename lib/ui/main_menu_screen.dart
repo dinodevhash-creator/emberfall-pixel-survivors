@@ -7,6 +7,7 @@ import '../game/systems/save_manager.dart';
 import 'achievements_screen.dart';
 import 'armory_screen.dart';
 import 'chronicle_screen.dart';
+import 'daily_pass_screen.dart';
 import 'game_screen.dart';
 import 'pixel_theme.dart';
 import 'select_screen.dart';
@@ -267,7 +268,73 @@ class _MainMenuScreenState extends State<MainMenuScreen> {
                           letterSpacing: 4.0,
                         ),
                       ),
-                      const SizedBox(height: 12),
+                      const SizedBox(height: 10),
+
+                      // Daily Login, Bounties, Daily Trial & Survivor Pass Hub Strip
+                      Builder(
+                        builder: (context) {
+                          final pendingDaily = saveManager.pendingDailyAndPassRewardsCount();
+                          final todayMut = saveManager.todaysMutator();
+                          return GestureDetector(
+                            onTap: () {
+                              AudioManager.instance.playSfx('click');
+                              Navigator.of(context).push(
+                                MaterialPageRoute(
+                                  builder: (_) => DailyPassScreen(saveManager: saveManager),
+                                ),
+                              );
+                            },
+                            child: PixelPanel(
+                              color: const Color(0xFF1F1634).withValues(alpha: 0.95),
+                              borderColor:
+                                  pendingDaily > 0 ? PixelColors.gold : PixelColors.emerald,
+                              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+                              child: Row(
+                                children: [
+                                  Icon(
+                                    Icons.calendar_today,
+                                    size: 15,
+                                    color:
+                                        pendingDaily > 0 ? PixelColors.gold : PixelColors.emerald,
+                                  ),
+                                  const SizedBox(width: 7),
+                                  Expanded(
+                                    child: Text(
+                                      lang == 'id'
+                                          ? 'HARIAN • TRIAL (${todayMut.name.id}) • PASS T${saveManager.survivorPassTier}'
+                                          : 'DAILY • TRIAL (${todayMut.name.en}) • PASS T${saveManager.survivorPassTier}',
+                                      overflow: TextOverflow.ellipsis,
+                                      style: pixelText(
+                                        size: 9.5,
+                                        color: PixelColors.textPrimary,
+                                      ),
+                                    ),
+                                  ),
+                                  const SizedBox(width: 6),
+                                  Container(
+                                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                                    color: pendingDaily > 0
+                                        ? PixelColors.ember
+                                        : PixelColors.panelMid,
+                                    child: Text(
+                                      pendingDaily > 0
+                                          ? '$pendingDaily ★'
+                                          : (lang == 'id' ? 'BUKA' : 'OPEN'),
+                                      style: pixelText(
+                                        size: 9,
+                                        color: pendingDaily > 0
+                                            ? PixelColors.textPrimary
+                                            : PixelColors.cyan,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          );
+                        },
+                      ),
+                      const SizedBox(height: 8),
 
                       // Active Campaign Act + Title + Loadout Card
                       PixelPanel(
@@ -464,7 +531,7 @@ class _MainMenuScreenState extends State<MainMenuScreen> {
 
                       const SizedBox(height: 10),
                       Text(
-                        'v1.4.0 • RPG GEAR • VIP 1-5 • 60FPS',
+                        'v1.5.0 • DAILY • TRIAL • PASS • 60FPS',
                         style: pixelText(
                           size: 9,
                           color: PixelColors.textMuted,

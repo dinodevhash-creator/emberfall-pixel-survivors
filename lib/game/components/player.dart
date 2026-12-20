@@ -9,6 +9,10 @@ class PlayerComponent extends PositionComponent with HasGameReference<EmberfallG
   static final Paint _hpBgPaint = Paint()..color = const Color(0xFF0E0B16);
   static final Paint _hpGoodPaint = Paint()..color = const Color(0xFF44C454);
   static final Paint _hpLowPaint = Paint()..color = const Color(0xFFFF3855);
+  static final Paint _feverRingPaint = Paint()
+    ..color = const Color(0xCCFFD444)
+    ..style = PaintingStyle.stroke
+    ..strokeWidth = 2.6;
 
   final String spriteAsset;
   late SpriteAnimation _anim;
@@ -45,7 +49,7 @@ class PlayerComponent extends PositionComponent with HasGameReference<EmberfallG
       facingDir.setFrom(dir);
       if (dir.x < -0.1) _facingLeft = true;
       if (dir.x > 0.1) _facingLeft = false;
-      position.addScaled(dir, game.build.moveSpeed * dt);
+      position.addScaled(dir, game.build.moveSpeed * game.activeMoveSpeedMultiplier * dt);
       _ticker.update(dt);
     } else {
       _ticker.update(dt * 0.35);
@@ -56,6 +60,10 @@ class PlayerComponent extends PositionComponent with HasGameReference<EmberfallG
   void render(Canvas canvas) {
     if (invulnTimer > 0 && ((invulnTimer * 18).floor().isEven)) {
       return;
+    }
+
+    if (game.isFeverActive) {
+      canvas.drawCircle(Offset(size.x * 0.5, size.y * 0.55), 24, _feverRingPaint);
     }
 
     canvas.drawOval(

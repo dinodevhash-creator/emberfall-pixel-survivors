@@ -117,7 +117,7 @@ class EnemyComponent extends PositionComponent with HasGameReference<EmberfallGa
       final speedMult = _slowTimer > 0 ? 0.48 : 1.0;
       final keepDist = (def.shootsProjectiles && !def.isBoss && !def.isMiniBoss) ? 145.0 : 0.0;
       if (distSq > keepDist * keepDist) {
-        final step = def.speed * speedMult * dt;
+        final step = def.speed * speedMult * game.enemySpeedMultiplier * dt;
         position.x += dx * invDist * step;
         position.y += dy * invDist * step;
       }

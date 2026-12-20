@@ -36,6 +36,7 @@ class PlayerBuild {
   final double metaCritChanceBonus;
   final double metaCritDamageBonus;
   final double metaPickupRadiusMult;
+  final double maxHpMultiplier;
 
   final Map<WeaponId, int> weaponLevels = {};
   final Set<WeaponId> evolvedWeapons = {};
@@ -55,6 +56,7 @@ class PlayerBuild {
     this.metaCritChanceBonus = 0,
     this.metaCritDamageBonus = 0,
     this.metaPickupRadiusMult = 0,
+    this.maxHpMultiplier = 1.0,
   }) {
     weaponLevels[hero.startingWeapon] = 1;
   }
@@ -72,8 +74,11 @@ class PlayerBuild {
   List<WeaponId> get availableEvolutions =>
       weaponLevels.keys.where(canEvolve).toList();
 
-  double get maxHp =>
-      hero.baseMaxHp + metaMaxHpBonus + passiveLevel(PassiveId.vitalHeart) * 25.0;
+  double get maxHp => max(
+        35.0,
+        (hero.baseMaxHp + metaMaxHpBonus + passiveLevel(PassiveId.vitalHeart) * 25.0) *
+            maxHpMultiplier,
+      );
 
   double get hpRegenPerSecond =>
       metaHpRegenBonus + passiveLevel(PassiveId.vitalHeart) * 0.6;

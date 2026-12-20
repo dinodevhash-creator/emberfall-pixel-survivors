@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../game/data/arenas_data.dart';
 import '../game/data/heroes_data.dart';
+import '../game/data/retention_data.dart';
 import '../game/emberfall_game.dart';
 import '../game/systems/audio_manager.dart';
 import '../game/systems/save_manager.dart';
@@ -19,6 +20,7 @@ class GameScreen extends StatefulWidget {
   final HeroDef hero;
   final ArenaDef arena;
   final bool nightmareMode;
+  final DailyMutatorDef? dailyMutator;
 
   const GameScreen({
     super.key,
@@ -26,6 +28,7 @@ class GameScreen extends StatefulWidget {
     required this.hero,
     required this.arena,
     this.nightmareMode = false,
+    this.dailyMutator,
   });
 
   @override
@@ -72,6 +75,7 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
       hero: widget.hero,
       arena: widget.arena,
       nightmareMode: widget.nightmareMode,
+      dailyMutator: widget.dailyMutator,
       onExitToMenu: () {
         if (mounted) Navigator.of(context).pop();
       },

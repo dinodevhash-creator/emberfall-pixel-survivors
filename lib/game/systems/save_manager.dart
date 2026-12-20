@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../data/achievements_data.dart';
+import '../data/retention_data.dart';
 import '../data/rpg_shop_data.dart';
 
 enum MetaUpgradeId {
@@ -119,6 +120,29 @@ class SaveManager extends ChangeNotifier {
   String lastVipDailyClaimDate = '';
   Set<String> grantedProductIds = {};
 
+  // Retention: 7-Day Login Streak, Daily Bounties, Daily Trial, Combo & Survivor Pass (v1.5.0)
+  int loginStreakDay = 0;
+  int loginTotalDays = 0;
+  String lastLoginClaimDate = '';
+
+  String dailyBountyDate = '';
+  int dailyKills = 0;
+  int dailyBestCombo = 0;
+  int dailyGold = 0;
+  int dailySurviveSeconds = 0;
+  int dailyEvolutions = 0;
+  int dailyMaxLevel = 0;
+  Set<String> claimedDailyBounties = {};
+  bool dailyChestClaimed = false;
+
+  String lastDailyTrialClearDate = '';
+  int dailyTrialClears = 0;
+
+  int bestKillCombo = 0;
+  int survivorPassXp = 0;
+  Set<int> claimedFreePassTiers = {};
+  Set<int> claimedRoyalPassTiers = {};
+
   // Lifetime stats
   int bestSurvivalSeconds = 0;
   int totalKills = 0;
@@ -163,6 +187,34 @@ class SaveManager extends ChangeNotifier {
     lastVipDailyClaimDate = p.getString('lastVipDailyClaimDate') ?? '';
     grantedProductIds = (p.getStringList('grantedProductIds') ?? []).toSet();
 
+    loginStreakDay = p.getInt('loginStreakDay') ?? 0;
+    loginTotalDays = p.getInt('loginTotalDays') ?? 0;
+    lastLoginClaimDate = p.getString('lastLoginClaimDate') ?? '';
+
+    dailyBountyDate = p.getString('dailyBountyDate') ?? '';
+    dailyKills = p.getInt('dailyKills') ?? 0;
+    dailyBestCombo = p.getInt('dailyBestCombo') ?? 0;
+    dailyGold = p.getInt('dailyGold') ?? 0;
+    dailySurviveSeconds = p.getInt('dailySurviveSeconds') ?? 0;
+    dailyEvolutions = p.getInt('dailyEvolutions') ?? 0;
+    dailyMaxLevel = p.getInt('dailyMaxLevel') ?? 0;
+    claimedDailyBounties = (p.getStringList('claimedDailyBounties') ?? []).toSet();
+    dailyChestClaimed = p.getBool('dailyChestClaimed') ?? false;
+
+    lastDailyTrialClearDate = p.getString('lastDailyTrialClearDate') ?? '';
+    dailyTrialClears = p.getInt('dailyTrialClears') ?? 0;
+
+    bestKillCombo = p.getInt('bestKillCombo') ?? 0;
+    survivorPassXp = p.getInt('survivorPassXp') ?? 0;
+    claimedFreePassTiers = (p.getStringList('claimedFreePassTiers') ?? [])
+        .map(int.tryParse)
+        .whereType<int>()
+        .toSet();
+    claimedRoyalPassTiers = (p.getStringList('claimedRoyalPassTiers') ?? [])
+        .map(int.tryParse)
+        .whereType<int>()
+        .toSet();
+
     bestSurvivalSeconds = p.getInt('bestSurvivalSeconds') ?? 0;
     totalKills = p.getInt('totalKills') ?? 0;
     highestLevel = p.getInt('highestLevel') ?? 1;
@@ -203,6 +255,34 @@ class SaveManager extends ChangeNotifier {
     await p.setString('lastVipDailyClaimDate', lastVipDailyClaimDate);
     await p.setStringList('grantedProductIds', grantedProductIds.toList());
 
+    await p.setInt('loginStreakDay', loginStreakDay);
+    await p.setInt('loginTotalDays', loginTotalDays);
+    await p.setString('lastLoginClaimDate', lastLoginClaimDate);
+
+    await p.setString('dailyBountyDate', dailyBountyDate);
+    await p.setInt('dailyKills', dailyKills);
+    await p.setInt('dailyBestCombo', dailyBestCombo);
+    await p.setInt('dailyGold', dailyGold);
+    await p.setInt('dailySurviveSeconds', dailySurviveSeconds);
+    await p.setInt('dailyEvolutions', dailyEvolutions);
+    await p.setInt('dailyMaxLevel', dailyMaxLevel);
+    await p.setStringList('claimedDailyBounties', claimedDailyBounties.toList());
+    await p.setBool('dailyChestClaimed', dailyChestClaimed);
+
+    await p.setString('lastDailyTrialClearDate', lastDailyTrialClearDate);
+    await p.setInt('dailyTrialClears', dailyTrialClears);
+
+    await p.setInt('bestKillCombo', bestKillCombo);
+    await p.setInt('survivorPassXp', survivorPassXp);
+    await p.setStringList(
+      'claimedFreePassTiers',
+      claimedFreePassTiers.map((e) => '$e').toList(),
+    );
+    await p.setStringList(
+      'claimedRoyalPassTiers',
+      claimedRoyalPassTiers.map((e) => '$e').toList(),
+    );
+
     await p.setInt('bestSurvivalSeconds', bestSurvivalSeconds);
     await p.setInt('totalKills', totalKills);
     await p.setInt('highestLevel', highestLevel);
@@ -219,6 +299,218 @@ class SaveManager extends ChangeNotifier {
     showDamageNumbers = value;
     notifyListeners();
     await _persist();
+  }
+
+  // --- Retention: 7-Day Login, Daily Bounties, Daily Trial & Survivor Pass ---
+
+  int get loginCycleIndex => loginTotalDays ~/ 7;
+
+  int get nextLoginRewardDay => (loginStreakDay % 7) + 1;
+
+  bool canClaimDailyLogin([DateTime? now]) {
+    final key = _dateKey(now ?? DateTime.now());
+    return lastLoginClaimDate != key;
+  }
+
+  Future<({int gold, int vipPoints, int day})> claimDailyLogin([DateTime? now]) async {
+    final dt = now ?? DateTime.now();
+    final key = _dateKey(dt);
+    if (lastLoginClaimDate == key) {
+      return (gold: 0, vipPoints: 0, day: loginStreakDay);
+    }
+    final day = (loginStreakDay % 7) + 1;
+    final def = kDailyLoginRewards[day - 1];
+    final earnedGold = def.goldForCycle(loginCycleIndex);
+    final earnedVip = def.vipPoints;
+
+    gold += earnedGold;
+    vipPoints += earnedVip;
+    loginStreakDay = day;
+    loginTotalDays += 1;
+    lastLoginClaimDate = key;
+    notifyListeners();
+    await _persist();
+    return (gold: earnedGold, vipPoints: earnedVip, day: day);
+  }
+
+  void _ensureDailyBountiesFresh([DateTime? now]) {
+    final key = _dateKey(now ?? DateTime.now());
+    if (dailyBountyDate != key) {
+      dailyBountyDate = key;
+      dailyKills = 0;
+      dailyBestCombo = 0;
+      dailyGold = 0;
+      dailySurviveSeconds = 0;
+      dailyEvolutions = 0;
+      dailyMaxLevel = 0;
+      claimedDailyBounties = {};
+      dailyChestClaimed = false;
+    }
+  }
+
+  List<DailyBountyDef> todaysBounties([DateTime? now]) {
+    final key = _dateKey(now ?? DateTime.now());
+    return dailyBountiesForDate(key);
+  }
+
+  int dailyBountyProgress(DailyBountyDef def, [DateTime? now]) {
+    final key = _dateKey(now ?? DateTime.now());
+    if (dailyBountyDate != key) return 0;
+    switch (def.type) {
+      case DailyBountyType.slayEnemies:
+        return dailyKills;
+      case DailyBountyType.reachCombo:
+        return dailyBestCombo;
+      case DailyBountyType.collectGold:
+        return dailyGold;
+      case DailyBountyType.surviveSeconds:
+        return dailySurviveSeconds;
+      case DailyBountyType.evolveWeapon:
+        return dailyEvolutions;
+      case DailyBountyType.reachLevel:
+        return dailyMaxLevel;
+    }
+  }
+
+  bool isDailyBountyComplete(DailyBountyDef def, [DateTime? now]) =>
+      dailyBountyProgress(def, now) >= def.target;
+
+  bool isDailyBountyClaimed(String bountyId, [DateTime? now]) {
+    final key = _dateKey(now ?? DateTime.now());
+    if (dailyBountyDate != key) return false;
+    return claimedDailyBounties.contains(bountyId);
+  }
+
+  Future<bool> claimDailyBounty(DailyBountyDef def, [DateTime? now]) async {
+    _ensureDailyBountiesFresh(now);
+    if (claimedDailyBounties.contains(def.id) || !isDailyBountyComplete(def, now)) {
+      return false;
+    }
+    claimedDailyBounties.add(def.id);
+    gold += def.goldReward;
+    survivorPassXp += def.passXpReward;
+    notifyListeners();
+    await _persist();
+    return true;
+  }
+
+  int claimedDailyBountyCount([DateTime? now]) {
+    final bounties = todaysBounties(now);
+    return bounties.where((b) => isDailyBountyClaimed(b.id, now)).length;
+  }
+
+  bool canClaimDailyChest([DateTime? now]) {
+    final key = _dateKey(now ?? DateTime.now());
+    if (dailyBountyDate != key || dailyChestClaimed) return false;
+    return claimedDailyBountyCount(now) >= 3;
+  }
+
+  Future<bool> claimDailyChest([DateTime? now]) async {
+    if (!canClaimDailyChest(now)) return false;
+    dailyChestClaimed = true;
+    gold += kDailyChestGold;
+    vipPoints += kDailyChestVipPoints;
+    survivorPassXp += kDailyChestPassXp;
+    notifyListeners();
+    await _persist();
+    return true;
+  }
+
+  DailyMutatorDef todaysMutator([DateTime? now]) =>
+      dailyMutatorForDate(_dateKey(now ?? DateTime.now()));
+
+  bool isDailyTrialClearedToday([DateTime? now]) =>
+      lastDailyTrialClearDate == _dateKey(now ?? DateTime.now());
+
+  Future<bool> recordDailyTrialVictory([DateTime? now]) async {
+    final key = _dateKey(now ?? DateTime.now());
+    if (lastDailyTrialClearDate == key) return false;
+    lastDailyTrialClearDate = key;
+    dailyTrialClears += 1;
+    gold += kDailyTrialClearGold;
+    survivorPassXp += kDailyTrialClearPassXp;
+    notifyListeners();
+    await _persist();
+    return true;
+  }
+
+  int get survivorPassTier => (survivorPassXp ~/ kPassXpPerTier).clamp(0, kMaxPassTier);
+
+  int get survivorPassXpIntoTier =>
+      survivorPassTier >= kMaxPassTier ? kPassXpPerTier : (survivorPassXp % kPassXpPerTier);
+
+  bool get royalPassUnlocked => vipLevel >= 2;
+
+  bool canClaimPassTier(int tier, {required bool royal}) {
+    if (tier < 1 || tier > kMaxPassTier || survivorPassTier < tier) return false;
+    if (royal) {
+      return royalPassUnlocked && !claimedRoyalPassTiers.contains(tier);
+    }
+    return !claimedFreePassTiers.contains(tier);
+  }
+
+  Future<bool> claimPassTier(int tier, {required bool royal}) async {
+    if (!canClaimPassTier(tier, royal: royal)) return false;
+    final def = kSurvivorPassTiers[tier - 1];
+    if (royal) {
+      claimedRoyalPassTiers.add(tier);
+      gold += def.royalGold;
+      vipPoints += def.royalVipPoints;
+    } else {
+      claimedFreePassTiers.add(tier);
+      gold += def.freeGold;
+    }
+    notifyListeners();
+    await _persist();
+    return true;
+  }
+
+  int pendingDailyAndPassRewardsCount([DateTime? now]) {
+    int count = 0;
+    if (canClaimDailyLogin(now)) count += 1;
+    for (final b in todaysBounties(now)) {
+      if (isDailyBountyComplete(b, now) && !isDailyBountyClaimed(b.id, now)) {
+        count += 1;
+      }
+    }
+    if (canClaimDailyChest(now)) count += 1;
+    for (int t = 1; t <= kMaxPassTier; t++) {
+      if (canClaimPassTier(t, royal: false)) count += 1;
+      if (canClaimPassTier(t, royal: true)) count += 1;
+    }
+    return count;
+  }
+
+  /// Records daily bounty stats, Best Kill Combo, and awards Survivor Pass XP after a run.
+  Future<int> recordRetentionRunProgress({
+    required int deltaKills,
+    required int deltaGold,
+    required int deltaSurvivalSeconds,
+    required int levelReached,
+    required int maxCombo,
+    required int deltaEvolutions,
+    required bool victory,
+    DateTime? now,
+  }) async {
+    _ensureDailyBountiesFresh(now);
+    dailyKills += deltaKills;
+    dailyGold += deltaGold;
+    dailySurviveSeconds += deltaSurvivalSeconds;
+    dailyEvolutions += deltaEvolutions;
+    if (levelReached > dailyMaxLevel) dailyMaxLevel = levelReached;
+    if (maxCombo > dailyBestCombo) dailyBestCombo = maxCombo;
+    if (maxCombo > bestKillCombo) bestKillCombo = maxCombo;
+
+    final earnedPassXp = (deltaKills ~/ 4) +
+        (deltaSurvivalSeconds ~/ 15) +
+        (deltaEvolutions * 20) +
+        (victory ? 50 : 12);
+    if (earnedPassXp > 0) {
+      survivorPassXp += earnedPassXp;
+    }
+    notifyListeners();
+    await _persist();
+    return earnedPassXp;
   }
 
   // --- VIP & Paid RPG Equipment Helpers ---

@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import '../game/data/passives_data.dart';
+import '../game/data/retention_data.dart';
 import '../game/data/weapons_data.dart';
 import '../game/emberfall_game.dart';
 import 'pixel_theme.dart';
@@ -21,14 +22,16 @@ class HudOverlay extends StatelessWidget {
             child: Stack(
               fit: StackFit.expand,
               children: [
-              // Subtle red danger border when HP is critical
-              if (hud.lowHp)
+              // Subtle red danger border when HP is critical (or golden glow during Ember Fever!)
+              if (hud.lowHp || hud.feverTimer > 0)
                 IgnorePointer(
                   child: Container(
                     decoration: BoxDecoration(
                       border: Border.all(
-                        color: PixelColors.crimson.withValues(alpha: 0.55),
-                        width: 6,
+                        color: hud.lowHp
+                            ? PixelColors.crimson.withValues(alpha: 0.55)
+                            : PixelColors.gold.withValues(alpha: 0.45),
+                        width: hud.lowHp ? 6 : 4,
                       ),
                     ),
                   ),
@@ -126,32 +129,90 @@ class HudOverlay extends StatelessWidget {
 
                       const SizedBox(height: 6),
 
-                      // Compact active Weapons & Passives slot row
-                      Align(
-                        alignment: Alignment.centerLeft,
-                        child: Wrap(
-                          spacing: 4,
-                          runSpacing: 4,
-                          children: [
-                            ...game.build.weaponLevels.entries.map((e) {
-                              final def = kWeapons[e.key]!;
-                              final evolved = game.build.isEvolved(e.key);
-                              return _SlotBadge(
-                                asset: def.iconAsset,
-                                badge: evolved ? '★' : '${e.value}',
-                                borderColor: evolved ? PixelColors.gold : def.accentColor,
-                              );
-                            }),
-                            ...game.build.passiveLevels.entries.map((e) {
-                              final def = kPassives[e.key]!;
-                              return _SlotBadge(
-                                asset: def.iconAsset,
-                                badge: '${e.value}',
-                                borderColor: PixelColors.borderLight,
-                              );
-                            }),
-                          ],
-                        ),
+                      // Compact active Weapons/Passives row + Kill Combo / Ember Fever / Mutator badge
+                      Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Expanded(
+                            child: Wrap(
+                              spacing: 4,
+                              runSpacing: 4,
+                              children: [
+                                ...game.build.weaponLevels.entries.map((e) {
+                                  final def = kWeapons[e.key]!;
+                                  final evolved = game.build.isEvolved(e.key);
+                                  return _SlotBadge(
+                                    asset: def.iconAsset,
+                                    badge: evolved ? '★' : '${e.value}',
+                                    borderColor: evolved ? PixelColors.gold : def.accentColor,
+                                  );
+                                }),
+                                ...game.build.passiveLevels.entries.map((e) {
+                                  final def = kPassives[e.key]!;
+                                  return _SlotBadge(
+                                    asset: def.iconAsset,
+                                    badge: '${e.value}',
+                                    borderColor: PixelColors.borderLight,
+                                  );
+                                }),
+                              ],
+                            ),
+                          ),
+                          if (hud.feverTimer > 0 || hud.killCombo >= 5 || hud.mutatorName != null)
+                            Column(
+                              crossAxisAlignment: CrossAxisAlignment.end,
+                              children: [
+                                if (hud.feverTimer > 0)
+                                  Container(
+                                    margin: const EdgeInsets.only(bottom: 4),
+                                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                                    decoration: BoxDecoration(
+                                      color: PixelColors.goldDark.withValues(alpha: 0.92),
+                                      border: Border.all(color: PixelColors.gold, width: 1.8),
+                                    ),
+                                    child: Text(
+                                      'FEVER ${hud.feverTimer.ceil()}s ★',
+                                      style: pixelText(size: 10, color: PixelColors.textPrimary),
+                                    ),
+                                  ),
+                                if (hud.killCombo >= 5)
+                                  Container(
+                                    margin: const EdgeInsets.only(bottom: 4),
+                                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                                    decoration: BoxDecoration(
+                                      color: PixelColors.bgDeep.withValues(alpha: 0.88),
+                                      border: Border.all(
+                                        color: hud.killCombo >= 35
+                                            ? PixelColors.gold
+                                            : PixelColors.ember,
+                                        width: 1.6,
+                                      ),
+                                    ),
+                                    child: Text(
+                                      '${hud.killCombo}x ${comboRankLabel(hud.killCombo)}',
+                                      style: pixelText(
+                                        size: 10,
+                                        color: hud.killCombo >= 35
+                                            ? PixelColors.gold
+                                            : PixelColors.ember,
+                                      ),
+                                    ),
+                                  ),
+                                if (hud.mutatorName != null)
+                                  Container(
+                                    padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                                    decoration: BoxDecoration(
+                                      color: const Color(0xCC2A1442),
+                                      border: Border.all(color: PixelColors.violet, width: 1.4),
+                                    ),
+                                    child: Text(
+                                      hud.mutatorName!,
+                                      style: pixelText(size: 8.5, color: PixelColors.cyan),
+                                    ),
+                                  ),
+                              ],
+                            ),
+                        ],
                       ),
 
                       // Boss HP bar
