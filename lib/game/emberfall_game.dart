@@ -213,6 +213,12 @@ class EmberfallGame extends FlameGame with KeyboardEvents {
       metaMaxHpBonus: saveManager.bonusMaxHp,
       metaDamageBonus: saveManager.bonusDamageMult,
       metaSpeedBonus: saveManager.bonusSpeedMult,
+      metaHpRegenBonus: saveManager.bonusHpRegen,
+      metaDamageReduction: saveManager.bonusDamageReduction,
+      metaCooldownReduction: saveManager.bonusCooldownReduction,
+      metaCritChanceBonus: saveManager.bonusCritChance,
+      metaCritDamageBonus: saveManager.bonusCritDamage,
+      metaPickupRadiusMult: saveManager.bonusPickupRadiusMult,
     );
     waveDirector = WaveDirector(
       arenaDifficulty: arena.difficultyMultiplier,
@@ -257,6 +263,10 @@ class EmberfallGame extends FlameGame with KeyboardEvents {
       duration: 4.2,
     );
     AudioManager.instance.startBgm();
+    if (saveManager.startsAtLevelTwo) {
+      // VIP 5 Ember Sovereign exclusive perk: begin run with an instant Level-Up choice!
+      grantXp(xpToNext);
+    }
     _syncHud();
   }
 
@@ -965,14 +975,15 @@ class EmberfallGame extends FlameGame with KeyboardEvents {
 
   void damagePlayer(double amount) {
     if (runEnded || player.invulnTimer > 0) return;
-    hp -= amount;
+    final mitigated = max(1.0, amount * (1.0 - build.damageReduction));
+    hp -= mitigated;
     player.invulnTimer = 0.55;
     AudioManager.instance.playSfx('hurt', volume: 0.45, throttleMs: 120);
     triggerShake(5.5, 0.22);
 
     damageNumbers.spawn(
       position: player.position,
-      text: '-${amount.round()}',
+      text: '-${mitigated.round()}',
       style: DamageStyle.playerHurt,
       ignoreSetting: true,
     );

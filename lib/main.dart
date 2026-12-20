@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 
 import 'game/systems/audio_manager.dart';
+import 'game/systems/iap_service.dart';
 import 'game/systems/save_manager.dart';
 import 'ui/main_menu_screen.dart';
 import 'ui/pixel_theme.dart';
@@ -17,6 +18,7 @@ Future<void> main() async {
 
   final saveManager = SaveManager();
   await saveManager.init();
+  await IapService.instance.init(saveManager);
   await AudioManager.instance.configure(
     bgm: saveManager.bgmEnabled,
     sfx: saveManager.sfxEnabled,

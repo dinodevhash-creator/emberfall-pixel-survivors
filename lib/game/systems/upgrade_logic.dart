@@ -30,6 +30,12 @@ class PlayerBuild {
   final double metaMaxHpBonus;
   final double metaDamageBonus;
   final double metaSpeedBonus;
+  final double metaHpRegenBonus;
+  final double metaDamageReduction;
+  final double metaCooldownReduction;
+  final double metaCritChanceBonus;
+  final double metaCritDamageBonus;
+  final double metaPickupRadiusMult;
 
   final Map<WeaponId, int> weaponLevels = {};
   final Set<WeaponId> evolvedWeapons = {};
@@ -43,6 +49,12 @@ class PlayerBuild {
     this.metaMaxHpBonus = 0,
     this.metaDamageBonus = 0,
     this.metaSpeedBonus = 0,
+    this.metaHpRegenBonus = 0,
+    this.metaDamageReduction = 0,
+    this.metaCooldownReduction = 0,
+    this.metaCritChanceBonus = 0,
+    this.metaCritDamageBonus = 0,
+    this.metaPickupRadiusMult = 0,
   }) {
     weaponLevels[hero.startingWeapon] = 1;
   }
@@ -63,7 +75,10 @@ class PlayerBuild {
   double get maxHp =>
       hero.baseMaxHp + metaMaxHpBonus + passiveLevel(PassiveId.vitalHeart) * 25.0;
 
-  double get hpRegenPerSecond => passiveLevel(PassiveId.vitalHeart) * 0.6;
+  double get hpRegenPerSecond =>
+      metaHpRegenBonus + passiveLevel(PassiveId.vitalHeart) * 0.6;
+
+  double get damageReduction => metaDamageReduction.clamp(0.0, 0.50);
 
   double get moveSpeed =>
       hero.baseSpeed * (1.0 + metaSpeedBonus + passiveLevel(PassiveId.swiftBoots) * 0.10);
@@ -72,15 +87,19 @@ class PlayerBuild {
       1.0 + hero.damageBonus + metaDamageBonus + passiveLevel(PassiveId.mightGauntlet) * 0.14;
 
   double get cooldownMultiplier {
-    final reduction = hero.cooldownReduction + passiveLevel(PassiveId.chronoTome) * 0.09;
-    return max(0.42, 1.0 - reduction);
+    final reduction =
+        hero.cooldownReduction + metaCooldownReduction + passiveLevel(PassiveId.chronoTome) * 0.09;
+    return max(0.35, 1.0 - reduction);
   }
 
-  double get critChance => 0.08 + passiveLevel(PassiveId.critLens) * 0.08;
+  double get critChance =>
+      (0.08 + metaCritChanceBonus + passiveLevel(PassiveId.critLens) * 0.08).clamp(0.0, 0.90);
 
-  double get critMultiplier => 1.75 + passiveLevel(PassiveId.critLens) * 0.15;
+  double get critMultiplier =>
+      1.75 + metaCritDamageBonus + passiveLevel(PassiveId.critLens) * 0.15;
 
-  double get pickupRadius => 68.0 * (1.0 + passiveLevel(PassiveId.magnetCharm) * 0.32);
+  double get pickupRadius =>
+      68.0 * (1.0 + metaPickupRadiusMult + passiveLevel(PassiveId.magnetCharm) * 0.32);
 
   ({double damage, bool isCrit}) rollDamage(double rawDamage, Random rng) {
     final scaled = rawDamage * damageMultiplier;

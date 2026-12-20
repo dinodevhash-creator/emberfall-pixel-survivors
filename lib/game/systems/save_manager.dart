@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../data/achievements_data.dart';
+import '../data/rpg_shop_data.dart';
 
 enum MetaUpgradeId {
   maxHp,
@@ -110,6 +111,14 @@ class SaveManager extends ChangeNotifier {
   Set<String> unlockedEvolutions = {};
   Set<String> claimedAchievements = {};
 
+  // Premium RPG Equipment & VIP Level state (v1.4.0)
+  Set<String> ownedRpgItems = {};
+  Set<String> equippedRpgItems = {};
+  int vipPoints = 0;
+  int purchasedVipTier = 0;
+  String lastVipDailyClaimDate = '';
+  Set<String> grantedProductIds = {};
+
   // Lifetime stats
   int bestSurvivalSeconds = 0;
   int totalKills = 0;
@@ -147,6 +156,13 @@ class SaveManager extends ChangeNotifier {
     unlockedEvolutions = (p.getStringList('unlockedEvolutions') ?? []).toSet();
     claimedAchievements = (p.getStringList('claimedAchievements') ?? []).toSet();
 
+    ownedRpgItems = (p.getStringList('ownedRpgItems') ?? []).toSet();
+    equippedRpgItems = (p.getStringList('equippedRpgItems') ?? []).toSet();
+    vipPoints = p.getInt('vipPoints') ?? 0;
+    purchasedVipTier = p.getInt('purchasedVipTier') ?? 0;
+    lastVipDailyClaimDate = p.getString('lastVipDailyClaimDate') ?? '';
+    grantedProductIds = (p.getStringList('grantedProductIds') ?? []).toSet();
+
     bestSurvivalSeconds = p.getInt('bestSurvivalSeconds') ?? 0;
     totalKills = p.getInt('totalKills') ?? 0;
     highestLevel = p.getInt('highestLevel') ?? 1;
@@ -180,6 +196,13 @@ class SaveManager extends ChangeNotifier {
     await p.setStringList('unlockedEvolutions', unlockedEvolutions.toList());
     await p.setStringList('claimedAchievements', claimedAchievements.toList());
 
+    await p.setStringList('ownedRpgItems', ownedRpgItems.toList());
+    await p.setStringList('equippedRpgItems', equippedRpgItems.toList());
+    await p.setInt('vipPoints', vipPoints);
+    await p.setInt('purchasedVipTier', purchasedVipTier);
+    await p.setString('lastVipDailyClaimDate', lastVipDailyClaimDate);
+    await p.setStringList('grantedProductIds', grantedProductIds.toList());
+
     await p.setInt('bestSurvivalSeconds', bestSurvivalSeconds);
     await p.setInt('totalKills', totalKills);
     await p.setInt('highestLevel', highestLevel);
@@ -198,14 +221,139 @@ class SaveManager extends ChangeNotifier {
     await _persist();
   }
 
+  // --- VIP & Paid RPG Equipment Helpers ---
+
+  int get vipLevel => computeEffectiveVipLevel(vipPoints, purchasedVipTier);
+
+  VipTierDef? get currentVipTier => vipTierForLevel(vipLevel);
+
+  bool ownsRpgItem(String itemId) => ownedRpgItems.contains(itemId);
+
+  bool isRpgItemEquipped(String itemId) =>
+      ownedRpgItems.contains(itemId) && equippedRpgItems.contains(itemId);
+
+  bool get ownsAllRpgItems => kRpgItems.every((i) => ownedRpgItems.contains(i.id));
+
+  RpgStatBonus get equippedGearBonus {
+    var total = RpgStatBonus.zero;
+    for (final item in kRpgItems) {
+      if (isRpgItemEquipped(item.id)) {
+        total = total + item.bonus;
+      }
+    }
+    return total;
+  }
+
+  RpgStatBonus get vipBonus => currentVipTier?.bonus ?? RpgStatBonus.zero;
+
+  RpgStatBonus get totalPremiumBonus => equippedGearBonus + vipBonus;
+
+  int get vipDailyGoldAmount => currentVipTier?.dailyGoldReward ?? 0;
+
+  String _dateKey(DateTime dt) =>
+      '${dt.year.toString().padLeft(4, '0')}-${dt.month.toString().padLeft(2, '0')}-${dt.day.toString().padLeft(2, '0')}';
+
+  bool canClaimDailyVipGold([DateTime? now]) {
+    if (vipDailyGoldAmount <= 0) return false;
+    final key = _dateKey(now ?? DateTime.now());
+    return lastVipDailyClaimDate != key;
+  }
+
+  Future<int> claimDailyVipGold([DateTime? now]) async {
+    if (!canClaimDailyVipGold(now)) return 0;
+    final reward = vipDailyGoldAmount;
+    gold += reward;
+    lastVipDailyClaimDate = _dateKey(now ?? DateTime.now());
+    notifyListeners();
+    await _persist();
+    return reward;
+  }
+
+  Future<bool> toggleEquipRpgItem(String itemId) async {
+    if (!ownedRpgItems.contains(itemId)) return false;
+    if (equippedRpgItems.contains(itemId)) {
+      equippedRpgItems.remove(itemId);
+    } else {
+      equippedRpgItems.add(itemId);
+    }
+    notifyListeners();
+    await _persist();
+    return true;
+  }
+
+  /// Idempotently grants an IAP product (RPG item, Emperor Bundle, or VIP tier).
+  /// Restoring a previously granted product guarantees entitlements without double-granting Gold/VIP pts.
+  Future<bool> grantIapProduct(String productId, {bool isRestore = false}) async {
+    final firstTimeGrant = !grantedProductIds.contains(productId);
+    bool changed = false;
+
+    if (productId == kEmperorBundleProductId) {
+      for (final item in kRpgItems) {
+        if (ownedRpgItems.add(item.id)) {
+          equippedRpgItems.add(item.id);
+          changed = true;
+        }
+      }
+      if (firstTimeGrant && !isRestore) {
+        gold += kEmperorBundleGoldBonus;
+        vipPoints += kEmperorBundleVipPoints;
+        changed = true;
+      }
+      grantedProductIds.add(productId);
+    } else {
+      final item = rpgItemByProductId(productId);
+      if (item != null) {
+        if (ownedRpgItems.add(item.id)) {
+          equippedRpgItems.add(item.id);
+          changed = true;
+        }
+        if (firstTimeGrant && !isRestore) {
+          vipPoints += item.vipPointsReward;
+          changed = true;
+        }
+        grantedProductIds.add(productId);
+      } else {
+        final vip = vipTierByProductId(productId);
+        if (vip != null) {
+          if (vip.level > purchasedVipTier) {
+            purchasedVipTier = vip.level;
+            changed = true;
+          }
+          if (vipPoints < vip.requiredVipPoints) {
+            vipPoints = vip.requiredVipPoints;
+            changed = true;
+          }
+          if (firstTimeGrant && !isRestore) {
+            gold += vip.instantGoldReward;
+            changed = true;
+          }
+          grantedProductIds.add(productId);
+        }
+      }
+    }
+
+    if (changed || firstTimeGrant) {
+      notifyListeners();
+      await _persist();
+    }
+    return changed;
+  }
+
   int rankOf(MetaUpgradeId id) => metaRanks[id] ?? 0;
 
-  double get bonusMaxHp => rankOf(MetaUpgradeId.maxHp) * 15.0;
-  double get bonusDamageMult => rankOf(MetaUpgradeId.attackPower) * 0.08;
-  double get bonusSpeedMult => rankOf(MetaUpgradeId.moveSpeed) * 0.05;
-  double get bonusXpMult => 1.0 + rankOf(MetaUpgradeId.xpGain) * 0.10;
-  double get bonusGoldMult => 1.0 + rankOf(MetaUpgradeId.goldGreed) * 0.15;
-  int get bonusRevives => rankOf(MetaUpgradeId.revival);
+  double get bonusMaxHp => rankOf(MetaUpgradeId.maxHp) * 15.0 + totalPremiumBonus.maxHp;
+  double get bonusDamageMult => rankOf(MetaUpgradeId.attackPower) * 0.08 + totalPremiumBonus.damageMult;
+  double get bonusSpeedMult => rankOf(MetaUpgradeId.moveSpeed) * 0.05 + totalPremiumBonus.moveSpeedMult;
+  double get bonusXpMult => 1.0 + rankOf(MetaUpgradeId.xpGain) * 0.10 + totalPremiumBonus.xpMult;
+  double get bonusGoldMult => 1.0 + rankOf(MetaUpgradeId.goldGreed) * 0.15 + totalPremiumBonus.goldMult;
+  int get bonusRevives => rankOf(MetaUpgradeId.revival) + totalPremiumBonus.extraRevives;
+  double get bonusHpRegen => totalPremiumBonus.hpRegen;
+  double get bonusDamageReduction => totalPremiumBonus.damageReduction;
+  double get bonusCooldownReduction => totalPremiumBonus.cooldownReduction;
+  double get bonusCritChance => totalPremiumBonus.critChance;
+  double get bonusCritDamage => totalPremiumBonus.critDamage;
+  double get bonusPickupRadiusMult => totalPremiumBonus.pickupRadiusMult;
+  bool get startsAtLevelTwo => totalPremiumBonus.startAtLevelTwo;
 
   bool get trueEndingUnlocked => completedActs.contains('rift');
 

@@ -753,6 +753,65 @@ def generate_icons():
     d.rectangle([7, 7, 8, 8], fill=PAL["w"])
     img.resize((32, 32), Image.NEAREST).save(os.path.join(OUT_DIR, "icon_crit_lens.png"))
 
+    # --- Premium RPG Equipment & VIP Icons (v1.4.0) ---
+    # 13. Sunfire Greatsword (Weapon)
+    img, d = make_icon_bg(PAL["y"], PAL["R"])
+    d.polygon([(12, 2), (13, 3), (7, 9), (6, 8)], fill=PAL["y"], outline=PAL["o"])
+    d.line([(12, 3), (7, 8)], fill=PAL["w"])
+    d.line([(4, 7), (8, 11)], fill=PAL["y"], width=2)
+    d.line([(3, 12), (6, 9)], fill=PAL["U"], width=2)
+    d.point((3, 12), fill=PAL["y"])
+    img.resize((32, 32), Image.NEAREST).save(os.path.join(OUT_DIR, "gear_sword.png"))
+
+    # 14. Dragonscale Plate (Armor)
+    img, d = make_icon_bg(PAL["r"], PAL["d"])
+    d.rectangle([4, 3, 11, 12], fill=PAL["r"], outline=PAL["k"])
+    d.rectangle([2, 4, 4, 8], fill=PAL["Y"], outline=PAL["k"])
+    d.rectangle([11, 4, 13, 8], fill=PAL["Y"], outline=PAL["k"])
+    d.rectangle([6, 4, 9, 6], fill=PAL["y"])
+    d.line([(5, 8), (10, 8)], fill=PAL["y"])
+    d.line([(5, 10), (10, 10)], fill=PAL["o"])
+    img.resize((32, 32), Image.NEAREST).save(os.path.join(OUT_DIR, "gear_armor.png"))
+
+    # 15. Crown of the Archmage (Helmet)
+    img, d = make_icon_bg(PAL["c"], PAL["d"])
+    d.polygon([(3, 11), (3, 5), (6, 8), (8, 3), (10, 8), (12, 5), (12, 11)], fill=PAL["p"], outline=PAL["y"])
+    d.rectangle([3, 10, 12, 12], fill=PAL["y"], outline=PAL["k"])
+    d.rectangle([7, 7, 8, 9], fill=PAL["C"])
+    img.resize((32, 32), Image.NEAREST).save(os.path.join(OUT_DIR, "gear_helm.png"))
+
+    # 16. Hermes Shadow Greaves (Boots)
+    img, d = make_icon_bg(PAL["g"], PAL["d"])
+    d.rectangle([5, 4, 9, 10], fill=PAL["p"], outline=PAL["k"])
+    d.rectangle([5, 9, 12, 12], fill=PAL["P"], outline=PAL["k"])
+    d.line([(2, 5), (5, 4)], fill=PAL["C"])
+    d.line([(2, 7), (5, 6)], fill=PAL["w"])
+    d.line([(5, 11), (12, 11)], fill=PAL["y"])
+    img.resize((32, 32), Image.NEAREST).save(os.path.join(OUT_DIR, "gear_boots.png"))
+
+    # 17. Ring of Eternal Greed (Ring)
+    img, d = make_icon_bg(PAL["y"], PAL["d"])
+    d.ellipse([4, 5, 11, 12], outline=PAL["y"], width=2)
+    d.polygon([(8, 2), (6, 5), (8, 7), (10, 5)], fill=PAL["r"], outline=PAL["k"])
+    d.point((7, 4), fill=PAL["w"])
+    img.resize((32, 32), Image.NEAREST).save(os.path.join(OUT_DIR, "gear_ring.png"))
+
+    # 18. Phoenix Soul Amulet (Amulet)
+    img, d = make_icon_bg(PAL["o"], PAL["R"])
+    d.arc([4, 2, 11, 8], 180, 360, fill=PAL["y"])
+    d.polygon([(8, 5), (5, 9), (8, 13), (11, 9)], fill=PAL["o"], outline=PAL["y"])
+    d.rectangle([7, 8, 8, 10], fill=PAL["w"])
+    img.resize((32, 32), Image.NEAREST).save(os.path.join(OUT_DIR, "gear_amulet.png"))
+
+    # 19. Royal VIP Crown
+    img, d = make_icon_bg(PAL["y"], PAL["P"])
+    d.polygon([(2, 11), (3, 4), (6, 8), (8, 3), (10, 8), (12, 4), (13, 11)], fill=PAL["y"], outline=PAL["k"])
+    d.rectangle([2, 10, 13, 12], fill=PAL["o"], outline=PAL["k"])
+    d.point((8, 6), fill=PAL["r"])
+    d.point((5, 9), fill=PAL["C"])
+    d.point((10, 9), fill=PAL["C"])
+    img.resize((32, 32), Image.NEAREST).save(os.path.join(OUT_DIR, "icon_vip_crown.png"))
+
 
 # ---------------- ARENA TILES (32x32) ----------------
 

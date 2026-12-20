@@ -10,6 +10,7 @@ import 'chronicle_screen.dart';
 import 'game_screen.dart';
 import 'pixel_theme.dart';
 import 'select_screen.dart';
+import 'shop_vip_screen.dart';
 import 'story_cutscene_screen.dart';
 
 class MainMenuScreen extends StatefulWidget {
@@ -140,17 +141,54 @@ class _MainMenuScreenState extends State<MainMenuScreen> {
                           PixelPanel(
                             color: PixelColors.panelDark.withValues(alpha: 0.92),
                             borderColor: PixelColors.gold,
-                            padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
+                            padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 6),
                             child: Row(
                               mainAxisSize: MainAxisSize.min,
                               children: [
-                                const Icon(Icons.monetization_on, color: PixelColors.gold, size: 17),
-                                const SizedBox(width: 5),
+                                const Icon(Icons.monetization_on, color: PixelColors.gold, size: 16),
+                                const SizedBox(width: 4),
                                 Text(
                                   '${saveManager.gold} GOLD',
-                                  style: pixelText(size: 12, color: PixelColors.gold),
+                                  style: pixelText(size: 11, color: PixelColors.gold),
                                 ),
                               ],
+                            ),
+                          ),
+                          const SizedBox(width: 6),
+                          GestureDetector(
+                            onTap: () {
+                              AudioManager.instance.playSfx('click');
+                              Navigator.of(context).push(
+                                MaterialPageRoute(
+                                  builder: (_) => ShopVipScreen(
+                                    saveManager: saveManager,
+                                    initialTab: 1,
+                                  ),
+                                ),
+                              );
+                            },
+                            child: PixelPanel(
+                              color: const Color(0xFF28163E).withValues(alpha: 0.95),
+                              borderColor: saveManager.currentVipTier?.badgeColor ?? PixelColors.violet,
+                              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Icon(
+                                    Icons.workspace_premium,
+                                    color: saveManager.currentVipTier?.badgeColor ?? PixelColors.gold,
+                                    size: 15,
+                                  ),
+                                  const SizedBox(width: 3),
+                                  Text(
+                                    saveManager.currentVipTier?.badgeLabel ?? 'VIP 0',
+                                    style: pixelText(
+                                      size: 10.5,
+                                      color: saveManager.currentVipTier?.badgeColor ?? PixelColors.gold,
+                                    ),
+                                  ),
+                                ],
+                              ),
                             ),
                           ),
                           const Spacer(),
@@ -291,15 +329,16 @@ class _MainMenuScreenState extends State<MainMenuScreen> {
                       ),
                       const SizedBox(height: 9),
 
-                      // Row 2: Heroes & Arenas | Armory
+                      // Row 2: Heroes & Acts | Armory | Shop & VIP
                       Row(
                         children: [
                           Expanded(
+                            flex: 4,
                             child: PixelButton(
-                              label: 'HEROES & ACTS',
+                              label: 'HEROES',
                               icon: Icons.shield,
                               height: 44,
-                              fontSize: 11,
+                              fontSize: 10,
                               color: PixelColors.panelMid,
                               borderColor: PixelColors.cyan,
                               onPressed: () {
@@ -312,13 +351,14 @@ class _MainMenuScreenState extends State<MainMenuScreen> {
                               },
                             ),
                           ),
-                          const SizedBox(width: 9),
+                          const SizedBox(width: 7),
                           Expanded(
+                            flex: 3,
                             child: PixelButton(
                               label: 'ARMORY',
                               icon: Icons.upgrade,
                               height: 44,
-                              fontSize: 11,
+                              fontSize: 9.5,
                               color: PixelColors.panelMid,
                               borderColor: PixelColors.gold,
                               onPressed: () {
@@ -326,6 +366,28 @@ class _MainMenuScreenState extends State<MainMenuScreen> {
                                 Navigator.of(context).push(
                                   MaterialPageRoute(
                                     builder: (_) => ArmoryScreen(saveManager: saveManager),
+                                  ),
+                                );
+                              },
+                            ),
+                          ),
+                          const SizedBox(width: 7),
+                          Expanded(
+                            flex: 4,
+                            child: PixelButton(
+                              label: saveManager.canClaimDailyVipGold()
+                                  ? 'SHOP & VIP ★'
+                                  : 'SHOP & VIP',
+                              icon: Icons.workspace_premium,
+                              height: 44,
+                              fontSize: 9.5,
+                              color: const Color(0xFF2D1746),
+                              borderColor: PixelColors.gold,
+                              onPressed: () {
+                                AudioManager.instance.playSfx('click');
+                                Navigator.of(context).push(
+                                  MaterialPageRoute(
+                                    builder: (_) => ShopVipScreen(saveManager: saveManager),
                                   ),
                                 );
                               },
@@ -402,7 +464,7 @@ class _MainMenuScreenState extends State<MainMenuScreen> {
 
                       const SizedBox(height: 10),
                       Text(
-                        'v1.3.1 • 60FPS • DAMAGE FX • 5 ACTS',
+                        'v1.4.0 • RPG GEAR • VIP 1-5 • 60FPS',
                         style: pixelText(
                           size: 9,
                           color: PixelColors.textMuted,
